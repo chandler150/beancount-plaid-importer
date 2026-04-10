@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bean-check:*)",
+      "Bash(bean-query:*)",
+      "Bash(fava:*)"
+    ],
+    "deny": []
+  }
+}

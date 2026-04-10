@@ -1,0 +1,51 @@
+# Category rules for automatic transaction classification.
+# Rules are evaluated top-to-bottom; first match wins.
+#
+# Each rule has:
+#   payee:   regex pattern matched against the transaction payee/merchant name
+#   account: the Beancount expense/income account to assign
+#
+# The importer also uses Plaid's personal_finance_category as a fallback
+# when no rule matches. Unmatched transactions get Expenses:Uncategorized
+# and a #needs-review tag.
+
+rules:
+  # Groceries
+  - payee: "(?i)whole foods|trader joe|kroger|safeway|aldi|publix|wegmans|costco|walmart.*grocery"
+    account: "Expenses:Food:Groceries"
+
+  # Restaurants / Dining
+  - payee: "(?i)mcdonald|starbucks|chipotle|chick-fil-a|domino|pizza|doordash|uber eats|grubhub"
+    account: "Expenses:Food:Restaurants"
+
+  # Gas / Fuel
+  - payee: "(?i)shell|exxon|chevron|bp |marathon|circle k|wawa.*fuel|speedway"
+    account: "Expenses:Transport:Gas"
+
+  # Utilities
+  - payee: "(?i)electric|gas company|water.*utility|comcast|xfinity|verizon|at&t|t-mobile"
+    account: "Expenses:Housing:Utilities"
+
+  # Subscriptions
+  - payee: "(?i)netflix|spotify|hulu|disney\\+|apple\\.com|amazon prime|youtube premium"
+    account: "Expenses:Subscriptions"
+
+  # Insurance
+  - payee: "(?i)geico|state farm|allstate|progressive|blue cross|aetna|united health"
+    account: "Expenses:Insurance"
+
+# Plaid category fallback mapping.
+# Maps Plaid's personal_finance_category.primary to Beancount accounts.
+plaid_category_map:
+  FOOD_AND_DRINK: "Expenses:Food:Restaurants"
+  GROCERIES: "Expenses:Food:Groceries"
+  TRANSPORTATION: "Expenses:Transport:Auto"
+  RENT_AND_UTILITIES: "Expenses:Housing:Utilities"
+  ENTERTAINMENT: "Expenses:Entertainment"
+  MEDICAL: "Expenses:Health"
+  SHOPPING: "Expenses:Shopping"
+  PERSONAL_CARE: "Expenses:Health"
+  GENERAL_MERCHANDISE: "Expenses:Shopping"
+  INCOME: "Income:Other"
+  TRANSFER_IN: "Assets:Bank:Checking"
+  TRANSFER_OUT: "Assets:Bank:Checking"

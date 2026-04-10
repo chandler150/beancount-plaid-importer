@@ -1,0 +1,384 @@
+; ============================================================
+; Imported Transactions (managed by Plaid importer)
+; ============================================================
+; Do not edit manually — this file is written by the importer.
+; Use journal.beancount for manual entries.
+
+2026-04-10 * "FUN" "SparkFun"
+  plaid-id: "mz7aq1z3V8ILEkomMlpnhkjoR8egzKUgM5oxq"
+  Expenses:Entertainment  89.40 USD
+  Assets:Bank:Checking
+
+2026-03-28 * "Uber" "Uber 072515 SF**POOL**"
+  plaid-id: "yQyDjmQJl8h693EVym4LuGr7ao1mvph4WQaxE"
+  Expenses:Transport:Auto  6.33 USD
+  Assets:Bank:Checking
+
+2026-03-15 * "Uber" "Uber 063015 SF**POOL**"
+  plaid-id: "9LD5x3Lyn9U8No76yJ43UxNnzq6MRPc4VmvjA"
+  Expenses:Transport:Auto  5.40 USD
+  Assets:Bank:Checking
+
+2026-03-13 * "United Airlines" "United Airlines"
+  plaid-id: "vjy34GjeV8hlEP1apbxoiE375dmBj4tqnDKrr"
+  Assets:Bank:Checking  500.00 USD
+  Expenses:Travel
+
+2026-03-12 * "McDonald's" "McDonald's"
+  plaid-id: "RN6ZrmNjgxUVQAKWzq9mfdmRZbDL3kfaXQq8B"
+  Expenses:Food:Restaurants  12.00 USD
+  Assets:Bank:Checking
+
+2026-03-12 * "Starbucks" "Starbucks"
+  plaid-id: "6Z5LzrZyW9HJBQbVkDWwCnlgqkPrXzt8bRl4p"
+  Expenses:Food:Restaurants  4.33 USD
+  Assets:Bank:Checking
+
+2026-03-11 * "FUN" "SparkFun"
+  plaid-id: "XZ6QaXZKnjHQbMAe4x96FQJZ3Lz7MAfbPRXGq"
+  Expenses:Entertainment  89.40 USD
+  Assets:Bank:Checking
+
+2026-04-09 * "INTRST PYMNT" "INTRST PYMNT"
+  plaid-id: "Dm64MZmyadudEKWkmJqpUVDGAXMqz1u3E8oba"
+  Assets:Bank:Savings  4.22 USD
+  Income:Other
+
+2026-03-15 * "CREDIT CARD 3333 PAYMENT *//" "CREDIT CARD 3333 PAYMENT *//"
+  plaid-id: "Ve6wxRekANTayDAJd8Q4cL8lZWeyozi9pJVzd"
+  Assets:Bank:Checking  25.00 USD
+  Assets:Bank:Savings
+
+2026-03-30 * "United Airlines" "United Airlines"
+  plaid-id: "w7wxNn7QV8FRG5oPEAjdhZ3grvzR7yCPq6pJm"
+  Expenses:Travel  500.00 USD
+  Liabilities:CreditCard
+
+2026-03-25 * "Tectra Inc" "Tectra Inc"
+  plaid-id: "5QRJrKQyE9hVRP7obpN6fVQGlb1pJWu53Dn9Q"
+  Expenses:Entertainment  500.00 USD
+  Liabilities:CreditCard
+
+2026-03-24 * "Madison Bicycle Shop" "Madison Bicycle Shop"
+  plaid-id: "Jr6Q8grBe7U6D9Pveqkju9LpbkPKoqUBoLymX"
+  Expenses:Shopping  500.00 USD
+  Liabilities:CreditCard
+
+2026-03-24 * "KFC" "KFC"
+  plaid-id: "kKPpGZKz58Im6qE5Qg3DulAEo7NRKLfLzbjkD"
+  Expenses:Food:Restaurants  500.00 USD
+  Liabilities:CreditCard
+
+2026-03-24 * "AUTOMATIC PAYMENT - THANK" "AUTOMATIC PAYMENT - THANK"
+  plaid-id: "lrjJlMrBVyUqGKELAB3wfVmMKB896zupEvqlo"
+  Assets:Bank:Checking  2078.50 USD
+  Liabilities:CreditCard
+
+2026-03-13 * "Touchstone Climbing" "Touchstone Climbing"
+  plaid-id: "qdMqBgd4V8SbWxwLaZMDs1p6wjnRdvTgNqjnK"
+  Expenses:Health  78.50 USD
+  Liabilities:CreditCard
+
+2026-02-26 * "Uber" "Uber 072515 SF**POOL**"
+  plaid-id: "pxZlzoxkVWHJE3VnWrZ1ClLP8nkQP5ipweX85"
+  Expenses:Transport:Auto  6.33 USD
+  Assets:Bank:Checking
+
+2026-02-13 * "Uber" "Uber 063015 SF**POOL**"
+  plaid-id: "o3QWrp3dVwu5GBEd6Knyt8ZRqyA4RNfojAvGg"
+  Expenses:Transport:Auto  5.40 USD
+  Assets:Bank:Checking
+
+2026-02-11 * "United Airlines" "United Airlines"
+  plaid-id: "gydN8jylVmFqE4nlPKQzfvRaMBJlamCEo9ydW"
+  Assets:Bank:Checking  500.00 USD
+  Expenses:Travel
+
+2026-02-10 * "McDonald's" "McDonald's"
+  plaid-id: "81Av3B1yG9TVwGJj8AbBf9w7gymR7vHWn5NeG"
+  Expenses:Food:Restaurants  12.00 USD
+  Assets:Bank:Checking
+
+2026-02-10 * "Starbucks" "Starbucks"
+  plaid-id: "Eybn1Myl4kFgkNxdm83EC1534PpK3qS4yz63P"
+  Expenses:Food:Restaurants  4.33 USD
+  Assets:Bank:Checking
+
+2026-02-09 * "FUN" "SparkFun"
+  plaid-id: "WQVpd6QqGPhzkAxlaWynF7NxJbrpx1C6RxBqK"
+  Expenses:Entertainment  89.40 USD
+  Assets:Bank:Checking
+
+2026-01-27 * "Uber" "Uber 072515 SF**POOL**"
+  plaid-id: "AG64e7Gy3BSwK7rL3eDvFeKoxZG1oyS98MB3A"
+  Expenses:Transport:Auto  6.33 USD
+  Assets:Bank:Checking
+
+2026-01-14 * "Uber" "Uber 063015 SF**POOL**"
+  plaid-id: "GlARpLlKPNU6KQ9yPEvGuoDEnw1NErH6awZR3"
+  plaid_id: "GlARpLlKPNU6KQ9yPEvGuoDEnw1NErH6awZR3"
+  plaid_name: "Uber 063015 SF**POOL**"
+  plaid_merchant: "Uber"
+  plaid_category: "TRANSPORTATION"
+  Expenses:Transport:Auto  5.4 USD
+  Assets:Bank:Checking  -5.4 USD
+    plaid_id: "GlARpLlKPNU6KQ9yPEvGuoDEnw1NErH6awZR3"
+
+2026-01-12 * "United Airlines" "United Airlines"
+  plaid-id: "nkebKLkxV8c1GzyNDqejtlJ5zoLa5piAoDJgQ"
+  Assets:Bank:Checking  500.00 USD
+  Expenses:Travel
+
+2026-01-11 * "McDonald's" "McDonald's"
+  plaid-id: "bArw1dAPVmSoGBEmegX9cX3am4kqazCmlPBr6"
+  plaid_id: "bArw1dAPVmSoGBEmegX9cX3am4kqazCmlPBr6"
+  plaid_name: "McDonald's"
+  plaid_merchant: "McDonald's"
+  plaid_category: "FOOD_AND_DRINK"
+  Expenses:Food:Restaurants  12.0 USD
+  Assets:Bank:Checking  -12.0 USD
+    plaid_id: "bArw1dAPVmSoGBEmegX9cX3am4kqazCmlPBr6"
+
+2026-01-11 * "Starbucks" "Starbucks"
+  plaid-id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+  plaid_id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+  plaid_name: "Starbucks"
+  plaid_merchant: "Starbucks"
+  plaid_category: "FOOD_AND_DRINK"
+  Expenses:Food:Restaurants  4.33 USD
+  Assets:Bank:Checking
+    plaid_id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+
+2026-01-10 * "FUN" "SparkFun"
+  plaid-id: "yQyDjmQJl8h693EVym4LuGr4Bxmy4KF4GMgpn"
+  plaid_id: "yQyDjmQJl8h693EVym4LuGr4Bxmy4KF4GMgpn"
+  plaid_name: "SparkFun"
+  plaid_merchant: "FUN"
+  plaid_category: "ENTERTAINMENT"
+  Expenses:Entertainment  89.4 USD
+  Assets:Bank:Checking  -89.4 USD
+    plaid_id: "yQyDjmQJl8h693EVym4LuGr4Bxmy4KF4GMgpn"
+
+2026-03-10 * "INTRST PYMNT" "INTRST PYMNT"
+  plaid-id: "RN6ZrmNjgxUVQAKWzq9mfdmK8qLXK7Ca9MZ5g"
+  Assets:Bank:Savings  4.22 USD
+  Income:Other
+
+2026-02-13 * "CREDIT CARD 3333 PAYMENT *//" "CREDIT CARD 3333 PAYMENT *//"
+  plaid-id: "6Z5LzrZyW9HJBQbVkDWwCnl1oRrp1ei86kznR"
+  Assets:Bank:Checking  25.00 USD
+  Assets:Bank:Savings
+
+2026-02-08 * "INTRST PYMNT" "INTRST PYMNT"
+  plaid-id: "XZ6QaXZKnjHQbMAe4x96FQJRVX7nRwIbQJD8W"
+  Assets:Bank:Savings  4.22 USD
+  Income:Other
+
+2026-01-14 * "CREDIT CARD 3333 PAYMENT *//" "CREDIT CARD 3333 PAYMENT *//"
+  plaid-id: "Dm64MZmyadudEKWkmJqpUVDkaPqnklf31dZGg"
+  plaid_id: "Dm64MZmyadudEKWkmJqpUVDkaPqnklf31dZGg"
+  plaid_name: "CREDIT CARD 3333 PAYMENT *//"
+  plaid_category: "TRANSFER_OUT"
+  Assets:Bank:Checking  25.0 USD
+  Assets:Bank:Savings  -25.0 USD
+    plaid_id: "Dm64MZmyadudEKWkmJqpUVDkaPqnklf31dZGg"
+
+2026-02-28 * "United Airlines" "United Airlines"
+  plaid-id: "qdMqBgd4V8SbWxwLaZMDs1p9lMRA9BSgExQB5"
+  Expenses:Travel  500.00 USD
+  Liabilities:CreditCard
+
+2026-02-23 * "Tectra Inc" "Tectra Inc"
+  plaid-id: "Kz6yE8z3QlIkpyj8QERbfD5grzJmgxiRyJ5r7"
+  Expenses:Entertainment  500.00 USD
+  Liabilities:CreditCard
+
+2026-02-22 * "Madison Bicycle Shop" "Madison Bicycle Shop"
+  plaid-id: "ra1K38aNVmt9GdEpNeBbfEJKwMk6Kgi7QmGNL"
+  Expenses:Shopping  500.00 USD
+  Liabilities:CreditCard
+
+2026-02-22 * "KFC" "KFC"
+  plaid-id: "zZVA7yZoqDHDMxb1pq9jSAl4Vmwk4nUlVje6E"
+  Expenses:Food:Restaurants  500.00 USD
+  Liabilities:CreditCard
+
+2026-02-22 * "AUTOMATIC PAYMENT - THANK" "AUTOMATIC PAYMENT - THANK"
+  plaid-id: "BnAvQenyx3hZLyzkxBVvhNL79jnK7MC4BakVw"
+  Assets:Bank:Checking  2078.50 USD
+  Liabilities:CreditCard
+
+2026-02-11 * "Touchstone Climbing" "Touchstone Climbing"
+  plaid-id: "37oLql7kg9FEN4dlJB7zcwQX6aZMXEtZAXW5Z"
+  Expenses:Health  78.50 USD
+  Liabilities:CreditCard
+
+2026-01-24 * "Tectra Inc" "Tectra Inc"
+  plaid-id: "xeyRPbekVQTqXLV9pwdnfeW9y5aV9DS61gQLy"
+  plaid_id: "dnBNp4n7Vmh6kxomajgNujw8qkVn8PFJk9XrD"
+  plaid_name: "Tectra Inc"
+  plaid_category: "ENTERTAINMENT"
+  Expenses:Travel  500.0 USD
+  Liabilities:CreditCard  -500.0 USD
+    plaid_id: "dnBNp4n7Vmh6kxomajgNujw8qkVn8PFJk9XrD"
+
+2026-01-23 * "KFC" "KFC"
+  plaid-id: "dnBNp4n7Vmh6kxomajgNujw8qkVn8PFJk9XrD"
+  plaid_id: "4eDpKqey8JTW5NpBnjbeigWZK4N1ZzUJoWm4k"
+  plaid_name: "KFC"
+  plaid_merchant: "KFC"
+  plaid_category: "FOOD_AND_DRINK"
+  Expenses:Entertainment  500.0 USD
+  Liabilities:CreditCard  -500.0 USD
+    plaid_id: "4eDpKqey8JTW5NpBnjbeigWZK4N1ZzUJoWm4k"
+
+2026-01-23 * "Madison Bicycle Shop" "Madison Bicycle Shop"
+  plaid-id: "aWKPMxWNVmTNKzAB3mwPFBJeP3XneWcZNnXVe"
+  plaid_id: "aWKPMxWNVmTNKzAB3mwPFBJeP3XneWcZNnXVe"
+  plaid_name: "Madison Bicycle Shop"
+  plaid_category: "GENERAL_MERCHANDISE"
+  Expenses:Shopping  500.0 USD
+  Liabilities:CreditCard  -500.0 USD
+    plaid_id: "aWKPMxWNVmTNKzAB3mwPFBJeP3XneWcZNnXVe"
+
+2026-01-23 * "Madison Bicycle Shop" "Madison Bicycle Shop"
+  plaid-id: "4eDpKqey8JTW5NpBnjbeigWZK4N1ZzUJoWm4k"
+  plaid_id: "aWKPMxWNVmTNKzAB3mwPFBJeP3XneWcZNnXVe"
+  plaid_name: "Madison Bicycle Shop"
+  plaid_category: "GENERAL_MERCHANDISE"
+  Expenses:Food:Restaurants  500.0 USD
+  Liabilities:CreditCard  -500.0 USD
+    plaid_id: "aWKPMxWNVmTNKzAB3mwPFBJeP3XneWcZNnXVe"
+
+2026-01-23 * "AUTOMATIC PAYMENT - THANK" "AUTOMATIC PAYMENT - THANK"
+  plaid-id: "Nx6MGkxa1rHBwPWvlZkGUq58nGAK84Iy3aVko"
+  plaid_id: "Nx6MGkxa1rHBwPWvlZkGUq58nGAK84Iy3aVko"
+  plaid_name: "AUTOMATIC PAYMENT - THANK"
+  plaid_category: "TRANSFER_OUT"
+  Assets:Bank:Checking  2078.5 USD
+  Liabilities:CreditCard  -2078.5 USD
+    plaid_id: "Nx6MGkxa1rHBwPWvlZkGUq58nGAK84Iy3aVko"
+
+2026-01-12 * "Touchstone Climbing" "Touchstone Climbing"
+  plaid-id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+  plaid_id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+  plaid_name: "Touchstone Climbing"
+  plaid_category: "PERSONAL_CARE"
+  Expenses:Health  78.5 USD
+  Liabilities:CreditCard  -78.5 USD
+    plaid_id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+
+2026-01-10 * "FUN" "SparkFun"
+  plaid_category: "ENTERTAINMENT"
+  plaid_id: "yQyDjmQJl8h693EVym4LuGr4Bxmy4KF4GMgpn"
+  plaid_merchant: "FUN"
+  plaid_name: "SparkFun"
+  Expenses:Garage        89.4 USD
+  Assets:Bank:Checking  -89.4 USD
+    plaid_id: "yQyDjmQJl8h693EVym4LuGr4Bxmy4KF4GMgpn"
+2026-01-10 open Expenses:Garage                                 USD
+
+2026-01-11 * "McDonald's" "McDonald's"
+  plaid_category: "FOOD_AND_DRINK"
+  plaid_id: "bArw1dAPVmSoGBEmegX9cX3am4kqazCmlPBr6"
+  plaid_merchant: "McDonald's"
+  plaid_name: "McDonald's"
+  Expenses:Food:Restaurants   12.0 USD
+  Assets:Bank:Checking       -12.0 USD
+    plaid_id: "bArw1dAPVmSoGBEmegX9cX3am4kqazCmlPBr6"
+
+2026-01-11 * "Starbucks" "Starbucks"
+  plaid_category: "FOOD_AND_DRINK"
+  plaid_id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+  plaid_merchant: "Starbucks"
+  plaid_name: "Starbucks"
+  Expenses:Food:Restaurants   4.33 USD
+  Assets:Bank:Checking       -4.33 USD
+    plaid_id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+
+2026-01-12 * "United Airlines" "United Airlines"
+  plaid_category: "TRAVEL"
+  plaid_id: "nkebKLkxV8c1GzyNDqejtlJ5zoLa5piAoDJgQ"
+  plaid_merchant: "United Airlines"
+  plaid_name: "United Airlines"
+  Assets:Bank:Checking   500.0 USD
+    plaid_id: "nkebKLkxV8c1GzyNDqejtlJ5zoLa5piAoDJgQ"
+  Income:FIXME          -500.0 USD
+
+2026-01-12 open Income:FIXME                                    USD
+
+2026-01-12 * "Touchstone Climbing" "Touchstone Climbing"
+  plaid_category: "PERSONAL_CARE"
+  plaid_id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+  plaid_name: "Touchstone Climbing"
+  Expenses:Health          78.5 USD
+  Liabilities:CreditCard  -78.5 USD
+    plaid_id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+
+2026-01-11 * "Starbucks" "Starbucks"
+  plaid_category: "FOOD_AND_DRINK"
+  plaid_id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+  plaid_merchant: "Starbucks"
+  plaid_name: "Starbucks"
+  Expenses:Food:Restaurants   4.33 USD
+  Assets:Bank:Checking       -4.33 USD
+    plaid_id: "mz7aq1z3V8ILEkomMlpnhkjrw1gdrWUgEkr8e"
+
+2026-01-12 * "United Airlines" "United Airlines"
+  plaid_category: "TRAVEL"
+  plaid_id: "nkebKLkxV8c1GzyNDqejtlJ5zoLa5piAoDJgQ"
+  plaid_merchant: "United Airlines"
+  plaid_name: "United Airlines"
+  Assets:Bank:Checking   500.0 USD
+    plaid_id: "nkebKLkxV8c1GzyNDqejtlJ5zoLa5piAoDJgQ"
+  Income:FIXME          -500.0 USD
+
+2026-01-12 * "Touchstone Climbing" "Touchstone Climbing"
+  plaid_category: "PERSONAL_CARE"
+  plaid_id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+  plaid_name: "Touchstone Climbing"
+  Expenses:Health          78.5 USD
+  Liabilities:CreditCard  -78.5 USD
+    plaid_id: "Pa6jqnaNpBtEbMlB9vx1c95AKxoqAPHo1jKVK"
+
+2026-01-14 * "Uber" "Uber 063015 SF**POOL**"
+  plaid_category: "TRANSPORTATION"
+  plaid_id: "GlARpLlKPNU6KQ9yPEvGuoDEnw1NErH6awZR3"
+  plaid_merchant: "Uber"
+  plaid_name: "Uber 063015 SF**POOL**"
+  Expenses:Transport:Auto   5.4 USD
+  Assets:Bank:Checking     -5.4 USD
+    plaid_id: "GlARpLlKPNU6KQ9yPEvGuoDEnw1NErH6awZR3"
+
+2026-01-14 * "CREDIT CARD 3333 PAYMENT *//" "CREDIT CARD 3333 PAYMENT *//"
+  plaid_category: "TRANSFER_OUT"
+  plaid_id: "Dm64MZmyadudEKWkmJqpUVDkaPqnklf31dZGg"
+  plaid_name: "CREDIT CARD 3333 PAYMENT *//"
+  Assets:Bank:Checking   25.0 USD
+  Assets:Bank:Savings   -25.0 USD
+    plaid_id: "Dm64MZmyadudEKWkmJqpUVDkaPqnklf31dZGg"
+
+2026-01-23 * "KFC" "KFC"
+  plaid_category: "FOOD_AND_DRINK"
+  plaid_id: "4eDpKqey8JTW5NpBnjbeigWZK4N1ZzUJoWm4k"
+  plaid_merchant: "KFC"
+  plaid_name: "KFC"
+  Expenses:Entertainment   500.0 USD
+  Liabilities:CreditCard  -500.0 USD
+    plaid_id: "4eDpKqey8JTW5NpBnjbeigWZK4N1ZzUJoWm4k"
+
+2026-01-23 * "AUTOMATIC PAYMENT - THANK" "AUTOMATIC PAYMENT - THANK"
+  plaid_category: "TRANSFER_OUT"
+  plaid_id: "Nx6MGkxa1rHBwPWvlZkGUq58nGAK84Iy3aVko"
+  plaid_name: "AUTOMATIC PAYMENT - THANK"
+  Assets:Bank:Checking     2078.5 USD
+  Liabilities:CreditCard  -2078.5 USD
+    plaid_id: "Nx6MGkxa1rHBwPWvlZkGUq58nGAK84Iy3aVko"
+
+2026-01-24 * "Tectra Inc" "Tectra Inc"
+  plaid_category: "ENTERTAINMENT"
+  plaid_id: "dnBNp4n7Vmh6kxomajgNujw8qkVn8PFJk9XrD"
+  plaid_name: "Tectra Inc"
+  Expenses:Travel          500.0 USD
+  Liabilities:CreditCard  -500.0 USD
+    plaid_id: "dnBNp4n7Vmh6kxomajgNujw8qkVn8PFJk9XrD"

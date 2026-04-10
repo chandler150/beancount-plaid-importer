@@ -1,0 +1,28 @@
+# Environment and secrets
+.env
+*.pem
+access_tokens/
+
+# Raw Plaid data
+imports/raw/
+
+# Importer state
+importer_state/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

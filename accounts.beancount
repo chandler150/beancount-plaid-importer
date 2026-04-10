@@ -1,0 +1,36 @@
+; ============================================================
+; Account Definitions
+; ============================================================
+; Replace these with your actual accounts. These are examples.
+
+; --- Assets ---
+2020-01-01 open Assets:Bank:Checking          USD
+2020-01-01 open Assets:Bank:Savings           USD
+2020-01-01 open Assets:Cash                   USD
+
+; --- Liabilities ---
+2020-01-01 open Liabilities:CreditCard        USD
+
+; --- Income ---
+2020-01-01 open Income:Salary                 USD
+2020-01-01 open Income:Interest               USD
+2020-01-01 open Income:Other                  USD
+
+; --- Expenses ---
+2020-01-01 open Expenses:Food:Groceries       USD
+2020-01-01 open Expenses:Food:Restaurants     USD
+2020-01-01 open Expenses:Housing:Rent         USD
+2020-01-01 open Expenses:Housing:Utilities    USD
+2020-01-01 open Expenses:Transport:Gas        USD
+2020-01-01 open Expenses:Transport:Auto       USD
+2020-01-01 open Expenses:Shopping             USD
+2020-01-01 open Expenses:Entertainment        USD
+2020-01-01 open Expenses:Health               USD
+2020-01-01 open Expenses:Insurance            USD
+2020-01-01 open Expenses:Subscriptions        USD
+2020-01-01 open Expenses:Travel               USD
+2020-01-01 open Expenses:Uncategorized        USD
+
+; --- Equity ---
+2020-01-01 open Equity:Opening-Balances       USD
+2020-01-01 open Equity:Retained-Earnings      USD

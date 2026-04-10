@@ -1,0 +1,26 @@
+[project]
+name = "beancount-plaid-importer"
+version = "0.1.0"
+description = "Beancount ledger with Plaid-based transaction importer"
+requires-python = ">=3.10"
+dependencies = [
+    "beancount>=2.3,<3",
+    "fava>=1.27",
+    "beancount-import",
+    "plaid-python>=20.0.0",
+    "flask>=3.0",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+    "click>=8.0",
+    "keyring>=24.0",
+]
+
+[project.scripts]
+bean-import = "importer.cli:cli"
+
+[tool.setuptools.packages.find]
+include = ["importer*"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
