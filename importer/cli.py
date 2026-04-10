@@ -53,7 +53,7 @@ def categorize():
     """Interactively review and categorize #needs-review transactions."""
     from pathlib import Path
 
-    txn_file = Path("transactions.beancount")
+    txn_file = Path("ledger/transactions.beancount")
     content = txn_file.read_text()
 
     if "#needs-review" not in content:
@@ -139,9 +139,9 @@ def reconcile(port: int):
 
     webserver_main(
         argv=[
-            f"--journal_input={project_dir / 'firstbean.beancount'}",
-            f"--ignored_journal={project_dir / 'ignored.beancount'}",
-            f"--default_output={project_dir / 'transactions.beancount'}",
+            f"--journal_input={project_dir / 'ledger' / 'firstbean.beancount'}",
+            f"--ignored_journal={project_dir / 'ledger' / 'ignored.beancount'}",
+            f"--default_output={project_dir / 'ledger' / 'transactions.beancount'}",
             f"--data_sources={data_sources}",
             f"--port={port}",
         ],
@@ -152,7 +152,7 @@ def reconcile(port: int):
 def check():
     """Run bean-check on the ledger."""
     result = subprocess.run(
-        ["bean-check", "firstbean.beancount"],
+        ["bean-check", "ledger/firstbean.beancount"],
         capture_output=True,
         text=True,
     )

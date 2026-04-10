@@ -1,6 +1,6 @@
 option "title" "Personal Ledger"
 option "operating_currency" "USD"
-option "documents" "documents"
+option "documents" "../documents"
 
 include "accounts.beancount"
 include "transactions.beancount"

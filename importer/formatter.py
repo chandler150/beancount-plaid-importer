@@ -8,7 +8,7 @@ import yaml
 
 from .categorizer import Categorizer
 
-TRANSACTIONS_FILE = Path("transactions.beancount")
+TRANSACTIONS_FILE = Path("ledger/transactions.beancount")
 ACCOUNTS_CONFIG = Path("config/accounts.yaml")
 DEDUP_FILE = Path("importer_state/imported_ids.json")
 

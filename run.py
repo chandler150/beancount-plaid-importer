@@ -30,9 +30,9 @@ def run():
 
     webserver_main(
         argv=[
-            f"--journal_input={project_dir / 'firstbean.beancount'}",
-            f"--ignored_journal={project_dir / 'ignored.beancount'}",
-            f"--default_output={project_dir / 'transactions.beancount'}",
+            f"--journal_input={project_dir / 'ledger' / 'firstbean.beancount'}",
+            f"--ignored_journal={project_dir / 'ledger' / 'ignored.beancount'}",
+            f"--default_output={project_dir / 'ledger' / 'transactions.beancount'}",
             f"--data_sources={data_sources}",
             "--port=8101",
         ],
