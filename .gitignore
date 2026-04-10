@@ -19,6 +19,9 @@ build/
 .venv/
 venv/
 
+# Local settings
+.claude/settings.local.json
+
 # IDE
 .vscode/
 .idea/
