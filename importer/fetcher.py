@@ -12,6 +12,11 @@ STATE_DIR = Path("importer_state")
 RAW_DIR = Path("imports/raw")
 
 
+def _safe_name(name: str) -> str:
+    """Sanitize a string for safe use in file paths."""
+    return "".join(c if c.isalnum() or c in "-_ " else "_" for c in name).strip("_")
+
+
 def sync_transactions(access_token: str, institution_name: str) -> dict:
     """Pull new transactions for a single institution.
 
@@ -78,7 +83,7 @@ def sync_all() -> list[dict]:
 
 def _load_cursor(institution_name: str) -> str | None:
     """Load the sync cursor for an institution."""
-    cursor_file = STATE_DIR / f"{institution_name}_cursor.txt"
+    cursor_file = STATE_DIR / f"{_safe_name(institution_name)}_cursor.txt"
     if cursor_file.exists():
         return cursor_file.read_text().strip()
     return None
@@ -87,7 +92,7 @@ def _load_cursor(institution_name: str) -> str | None:
 def _save_cursor(institution_name: str, cursor: str) -> None:
     """Persist the sync cursor for next run."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    cursor_file = STATE_DIR / f"{institution_name}_cursor.txt"
+    cursor_file = STATE_DIR / f"{_safe_name(institution_name)}_cursor.txt"
     cursor_file.write_text(cursor)
 
 
@@ -100,7 +105,7 @@ def _save_raw(
     """Save raw Plaid responses to imports/raw/ for audit trail."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{institution_name}_{timestamp}.json"
+    filename = f"{_safe_name(institution_name)}_{timestamp}.json"
 
     # Convert Plaid model objects to dicts for JSON serialization
     data = {

@@ -8,6 +8,7 @@ import collections
 import hashlib
 import json
 from datetime import date, timedelta
+from html import escape as html_escape
 from pathlib import Path
 from typing import Optional
 
@@ -100,27 +101,28 @@ class PlaidSource(Source):
         acct_id = raw.get("account_id", "")
         bc_account = self.account_mapping.get(acct_id, "unmapped")
 
+        esc = html_escape
         rows = [
-            ("Date", raw.get("date", "N/A")),
-            ("Name", name),
+            ("Date", esc(str(raw.get("date", "N/A")))),
+            ("Name", esc(name)),
         ]
         if merchant:
-            rows.append(("Merchant", merchant))
-        rows.append(("Amount", f"${amount:.2f} {currency}"))
+            rows.append(("Merchant", esc(merchant)))
+        rows.append(("Amount", f"${amount:.2f} {esc(currency)}"))
         rows.append(("Direction", direction))
         rows.append(("Status", "Pending" if pending else "Posted"))
 
         pfc = raw.get("personal_finance_category")
         if pfc:
-            rows.append(("Category", pfc.get("primary", "N/A")))
-            rows.append(("Subcategory", pfc.get("detailed", "N/A")))
+            rows.append(("Category", esc(pfc.get("primary", "N/A"))))
+            rows.append(("Subcategory", esc(pfc.get("detailed", "N/A"))))
 
         legacy_cat = raw.get("category")
         if legacy_cat:
-            rows.append(("Legacy Category", " &gt; ".join(legacy_cat)))
+            rows.append(("Legacy Category", " &gt; ".join(esc(c) for c in legacy_cat)))
 
-        rows.append(("Bank Account", bc_account))
-        rows.append(("Plaid ID", plaid_id))
+        rows.append(("Bank Account", esc(bc_account)))
+        rows.append(("Plaid ID", esc(plaid_id)))
 
         table_rows = "\n".join(
             f"<tr><td style='padding:4px 12px 4px 0;font-weight:600;color:#555;'>{k}</td>"
@@ -128,13 +130,14 @@ class PlaidSource(Source):
             for k, v in rows
         )
 
+        heading = esc(merchant or name)
         html = f"""<!DOCTYPE html>
 <html><head><style>
 body {{ font-family: system-ui, sans-serif; padding: 16px; margin: 0; background: #fafafa; }}
 h2 {{ margin: 0 0 12px; font-size: 18px; }}
 table {{ border-collapse: collapse; }}
 </style></head><body>
-<h2>{merchant or name}</h2>
+<h2>{heading}</h2>
 <table>{table_rows}</table>
 </body></html>"""
 

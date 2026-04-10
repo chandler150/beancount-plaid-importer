@@ -22,7 +22,7 @@ def link(port: int):
     click.echo(f"Starting Plaid Link server on http://localhost:{port}")
     click.echo("Open that URL in your browser to connect a bank account.")
     click.echo("Press Ctrl+C when done.")
-    app.run(port=port, debug=False)
+    app.run(host="127.0.0.1", port=port, debug=False)
 
 
 @cli.command()

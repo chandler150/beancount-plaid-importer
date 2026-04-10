@@ -149,8 +149,15 @@ LINK_HTML = """\
                         }),
                     });
                     const result = await exchResp.json();
-                    statusEl.innerHTML = '<strong>Connected: ' + result.institution + '</strong>' +
-                        '<br>You can close this window and run <code>bean-import sync</code>.';
+                    statusEl.textContent = '';
+                    const strong = document.createElement('strong');
+                    strong.textContent = 'Connected: ' + result.institution;
+                    statusEl.appendChild(strong);
+                    statusEl.appendChild(document.createElement('br'));
+                    statusEl.appendChild(document.createTextNode('You can close this window and run '));
+                    const code = document.createElement('code');
+                    code.textContent = 'bean-import sync';
+                    statusEl.appendChild(code);
                     document.getElementById('link-btn').textContent = 'Connect Another Account';
                 },
                 onExit: (err) => {
