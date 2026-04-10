@@ -137,15 +137,22 @@ def reconcile(port: int):
         "data_dir": str(project_dir / "imports" / "raw"),
     }])
 
-    webserver_main(
-        argv=[
-            f"--journal_input={project_dir / 'ledger' / 'firstbean.beancount'}",
-            f"--ignored_journal={project_dir / 'ledger' / 'ignored.beancount'}",
-            f"--default_output={project_dir / 'ledger' / 'transactions.beancount'}",
-            f"--data_sources={data_sources}",
-            f"--port={port}",
-        ],
-    )
+    details_dir = project_dir / "imports" / "raw" / "details"
+    try:
+        webserver_main(
+            argv=[
+                f"--journal_input={project_dir / 'ledger' / 'firstbean.beancount'}",
+                f"--ignored_journal={project_dir / 'ledger' / 'ignored.beancount'}",
+                f"--default_output={project_dir / 'ledger' / 'transactions.beancount'}",
+                f"--data_sources={data_sources}",
+                f"--port={port}",
+            ],
+        )
+    finally:
+        import shutil
+        if details_dir.exists():
+            shutil.rmtree(details_dir)
+            click.echo("Cleaned up source data cache.")
 
 
 @cli.command()
