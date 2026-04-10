@@ -51,6 +51,7 @@ def sync():
 @cli.command()
 def categorize():
     """Interactively review and categorize #needs-review transactions."""
+    import readline
     from pathlib import Path
 
     txn_file = Path("ledger/transactions.beancount")
@@ -60,12 +61,21 @@ def categorize():
         click.echo("No transactions need review. All categorized!")
         return
 
+    # Load account names for tab completion
+    accounts = _load_account_names()
+    if accounts:
+        completer = _AccountCompleter(accounts)
+        readline.set_completer(completer.complete)
+        readline.set_completer_delims("")
+        readline.parse_and_bind("tab: complete")
+
     lines = content.split("\n")
     review_indices = [
         i for i, line in enumerate(lines) if "#needs-review" in line
     ]
 
-    click.echo(f"Found {len(review_indices)} transaction(s) needing review.\n")
+    click.echo(f"Found {len(review_indices)} transaction(s) needing review.")
+    click.echo("Tab completion is available for account names.\n")
 
     for idx in review_indices:
         # Show the transaction (header + next few lines)
@@ -82,15 +92,15 @@ def categorize():
             click.echo(line)
         click.echo()
 
-        new_account = click.prompt(
-            "Enter account (or 's' to skip, 'q' to quit)",
-            default="s",
-        )
+        try:
+            new_account = input("Enter account (or 's' to skip, 'q' to quit) [s]: ").strip()
+        except EOFError:
+            break
 
+        if not new_account or new_account == "s":
+            continue
         if new_account == "q":
             break
-        if new_account == "s":
-            continue
 
         # Replace Expenses:Uncategorized with the new account and remove tag
         for k in range(idx, j):
@@ -193,3 +203,34 @@ def accounts():
             click.echo(f"  {plaid_id} -> {bc_account}")
     else:
         click.echo("  (none configured — add mappings to config/accounts.yaml)")
+
+
+def _load_account_names() -> list[str]:
+    """Parse account names from accounts.beancount for tab completion."""
+    import re
+    from pathlib import Path
+
+    accounts_file = Path("ledger/accounts.beancount")
+    if not accounts_file.exists():
+        return []
+    accounts = []
+    for line in accounts_file.read_text().splitlines():
+        m = re.match(r"\d{4}-\d{2}-\d{2}\s+open\s+(\S+)", line)
+        if m:
+            accounts.append(m.group(1))
+    return sorted(accounts)
+
+
+class _AccountCompleter:
+    """Readline tab completer for beancount account names."""
+
+    def __init__(self, accounts: list[str]):
+        self.accounts = accounts
+        self.matches: list[str] = []
+
+    def complete(self, text: str, state: int) -> str | None:
+        if state == 0:
+            self.matches = [a for a in self.accounts if a.lower().startswith(text.lower())]
+        if state < len(self.matches):
+            return self.matches[state]
+        return None
