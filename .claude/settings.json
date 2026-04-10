@@ -3,6 +3,7 @@
     "allow": [
       "Bash(bean-check:*)",
       "Bash(bean-query:*)",
+      "Bash(bean-import:*)",
       "Bash(fava:*)"
     ],
     "deny": []
