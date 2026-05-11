@@ -10,7 +10,6 @@ load_dotenv()
 
 PLAID_ENV_MAP = {
     "sandbox": plaid.Environment.Sandbox,
-    "development": "https://development.plaid.com",
     "production": plaid.Environment.Production,
 }
 

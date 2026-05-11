@@ -5,23 +5,18 @@ engine, which handles matching, classification, and the review UI.
 """
 
 import collections
-import hashlib
 import json
-from datetime import date, timedelta
+import re
+from datetime import date
 from html import escape as html_escape
 from pathlib import Path
 from typing import Optional
 
-from beancount.core.amount import Amount
-from beancount.core.data import Transaction, TxnPosting, new_metadata
-from beancount.core.number import D
-
-from beancount_import.source import AssociatedData, ImportResult, SourceResults, Source
-
-from .fetcher import sync_transactions, _txn_to_dict
-from .link import get_access_tokens
-
 import yaml
+from beancount.core.amount import Amount
+from beancount.core.data import Cost, Transaction, new_metadata
+from beancount.core.number import D, MISSING
+from beancount_import.source import AssociatedData, ImportResult, SourceResults, Source
 
 
 PlaidTransaction = collections.namedtuple(
@@ -158,19 +153,40 @@ table {{ border-collapse: collapse; }}
     def get_example_key_value_pairs(self, transaction, posting):
         """Extract key-value pairs for the classifier.
 
-        The classifier uses these to learn patterns like:
-        'merchant_name=STARBUCKS -> Expenses:Food:Restaurants'
+        Pulls features from the cleared posting's metadata first (where Plaid
+        info now lives), falling back to transaction-level metadata for
+        backward compatibility with older entries.
+
+        Useful patterns: plaid_name=... -> Expenses:..., or for investments,
+        plaid_subtype=interest -> Income:Interest:Schwab.
         """
         result = dict()
-        meta = transaction.meta
-        if "plaid_name" in meta:
-            result["plaid_name"] = meta["plaid_name"]
-        if "plaid_merchant" in meta:
-            result["plaid_merchant"] = meta["plaid_merchant"]
-        if "plaid_category" in meta:
-            result["plaid_category"] = meta["plaid_category"]
-        if "filename" in meta:
-            result["filename"] = meta["filename"]
+        # Find the cleared (Plaid-anchored) posting on the same transaction.
+        # That's where the Plaid metadata lives in the new format.
+        cleared_posting = None
+        cleared_posting_meta = {}
+        for p in transaction.postings:
+            pm = getattr(p, "meta", None) or {}
+            if "plaid_id" in pm:
+                cleared_posting = p
+                cleared_posting_meta = pm
+                break
+
+        # Try posting-level first, then transaction-level (legacy)
+        for source_meta in (cleared_posting_meta, transaction.meta or {}):
+            for key in ("plaid_name", "plaid_merchant", "plaid_category",
+                        "plaid_type", "plaid_subtype", "ticker"):
+                if key in source_meta and key not in result:
+                    result[key] = source_meta[key]
+
+        # Include the cleared posting's account as a feature so the classifier
+        # can learn account-specific routing (e.g. dividends in Brokerage cash
+        # → Income:Schwab:Brokerage; dividends in RothIRA cash → :RothIRA).
+        if cleared_posting is not None:
+            result["cleared_account"] = cleared_posting.account
+
+        if transaction.meta and "filename" in transaction.meta:
+            result["filename"] = transaction.meta["filename"]
         return result
 
     def is_posting_cleared(self, posting) -> bool:
@@ -189,14 +205,33 @@ table {{ border-collapse: collapse; }}
         for beancount_account in self.account_mapping.values():
             results.add_account(beancount_account)
 
+        # Collect plaid_ids already in the journal so we don't re-offer them.
+        already_imported: set[str] = set()
+        for entry in journal.all_entries:
+            if not isinstance(entry, Transaction):
+                continue
+            txn_id = entry.meta.get("plaid_id") if entry.meta else None
+            if txn_id:
+                already_imported.add(txn_id)
+            for p in entry.postings:
+                pid = p.meta.get("plaid_id") if p.meta else None
+                if pid:
+                    already_imported.add(pid)
+
         # Load pending transactions from raw JSON files
         pending_txns = self._load_pending_transactions()
 
         for txn in pending_txns:
             if txn.pending:
                 continue  # Skip pending (unconfirmed) transactions
+            if txn.plaid_id in already_imported:
+                continue  # Already in the journal
 
-            result = self._make_import_result(txn)
+            raw = self._raw_by_plaid_id.get(txn.plaid_id, {})
+            if raw.get("investment_transaction_id"):
+                result = self._make_investment_import_result(txn, raw)
+            else:
+                result = self._make_import_result(txn)
             if result is not None:
                 results.add_pending_entry(result)
 
@@ -210,36 +245,76 @@ table {{ border-collapse: collapse; }}
         if not self.data_dir.exists():
             return txns
 
-        for raw_file in sorted(self.data_dir.glob("*.json")):
+        for raw_file in sorted(self.data_dir.glob("**/*.json")):
             try:
                 data = json.loads(raw_file.read_text())
             except (json.JSONDecodeError, OSError):
                 continue
 
+            is_investments = data.get("kind") == "investments"
+            securities_by_id = {
+                s["security_id"]: s for s in data.get("securities", [])
+            } if is_investments else {}
             for t in data.get("added", []):
-                self._raw_by_plaid_id[t["transaction_id"]] = t
-                txns.append(
-                    PlaidTransaction(
-                        plaid_id=t["transaction_id"],
-                        account_id=t["account_id"],
-                        date=date.fromisoformat(t["date"]),
-                        amount=t["amount"],
-                        currency=t.get("iso_currency_code", "USD") or "USD",
-                        name=t.get("name", ""),
-                        merchant_name=t.get("merchant_name"),
-                        pending=t.get("pending", False),
-                        plaid_category_primary=(
-                            t["personal_finance_category"]["primary"]
-                            if t.get("personal_finance_category")
-                            else None
-                        ),
-                        plaid_category_detailed=(
-                            t["personal_finance_category"]["detailed"]
-                            if t.get("personal_finance_category")
-                            else None
-                        ),
+                if is_investments:
+                    plaid_id = t["investment_transaction_id"]
+                    sec = securities_by_id.get(t.get("security_id")) or {}
+                    ticker = sec.get("ticker_symbol")
+                    # Prepend ticker to the name so it shows in the reconcile UI
+                    base_name = t.get("name", "")
+                    display_name = f"[{ticker}] {base_name}" if ticker else base_name
+                    # Stash a normalized dict so get_associated_data can render it
+                    self._raw_by_plaid_id[plaid_id] = {
+                        **t,
+                        "transaction_id": plaid_id,
+                        "merchant_name": ticker,
+                        "name": display_name,
+                        "pending": False,
+                        "ticker_symbol": ticker,
+                        "security": sec,
+                        "personal_finance_category": {
+                            "primary": (t.get("type") or "").upper(),
+                            "detailed": (t.get("subtype") or "").upper(),
+                        },
+                    }
+                    txns.append(
+                        PlaidTransaction(
+                            plaid_id=plaid_id,
+                            account_id=t["account_id"],
+                            date=date.fromisoformat(t["date"]),
+                            amount=t["amount"],
+                            currency=t.get("iso_currency_code", "USD") or "USD",
+                            name=display_name,
+                            merchant_name=ticker,
+                            pending=False,
+                            plaid_category_primary=(t.get("type") or "").upper(),
+                            plaid_category_detailed=(t.get("subtype") or "").upper(),
+                        )
                     )
-                )
+                else:
+                    self._raw_by_plaid_id[t["transaction_id"]] = t
+                    txns.append(
+                        PlaidTransaction(
+                            plaid_id=t["transaction_id"],
+                            account_id=t["account_id"],
+                            date=date.fromisoformat(t["date"]),
+                            amount=t["amount"],
+                            currency=t.get("iso_currency_code", "USD") or "USD",
+                            name=t.get("name", ""),
+                            merchant_name=t.get("merchant_name"),
+                            pending=t.get("pending", False),
+                            plaid_category_primary=(
+                                t["personal_finance_category"]["primary"]
+                                if t.get("personal_finance_category")
+                                else None
+                            ),
+                            plaid_category_detailed=(
+                                t["personal_finance_category"]["detailed"]
+                                if t.get("personal_finance_category")
+                                else None
+                            ),
+                        )
+                    )
         return txns
 
     def _make_import_result(self, txn: PlaidTransaction) -> Optional[ImportResult]:
@@ -249,17 +324,30 @@ table {{ border-collapse: collapse; }}
             # Unmapped account — skip, or use a fallback
             bank_account = "Assets:Bank:Unknown"
 
-        payee = txn.merchant_name or txn.name or "Unknown"
-        narration = txn.name or ""
+        # Prefer high-confidence Plaid counterparty, then merchant_name, then raw name
+        raw = self._raw_by_plaid_id.get(txn.plaid_id, {})
+        counterparties = raw.get("counterparties") or []
+        high_conf = [
+            c for c in counterparties
+            if c.get("confidence_level") in ("VERY_HIGH", "HIGH")
+        ]
+        if high_conf:
+            payee = high_conf[0]["name"]
+        else:
+            payee = txn.merchant_name or txn.name or "Unknown"
 
-        # Build metadata
+        narration = txn.name or ""
+        # Strip embedded quotes (Plaid sometimes wraps tokens in escaped quotes)
+        payee = payee.replace('"', "")
+        narration = narration.replace('"', "")
+        # Drop narration when it duplicates payee
+        if narration == payee:
+            narration = ""
+
+        # Transaction-level meta intentionally minimal — Plaid-specific keys live on the
+        # cleared posting so transaction merging (e.g. transfer pairs) isn't blocked by
+        # conflicting transaction metadata.
         meta = new_metadata("<plaid>", 0)
-        meta["plaid_id"] = txn.plaid_id
-        meta["plaid_name"] = txn.name
-        if txn.merchant_name:
-            meta["plaid_merchant"] = txn.merchant_name
-        if txn.plaid_category_primary:
-            meta["plaid_category"] = txn.plaid_category_primary
         meta["filename"] = "<plaid>"
         meta["lineno"] = 0
 
@@ -268,17 +356,25 @@ table {{ border-collapse: collapse; }}
         amount_val = D(str(txn.amount))
         currency = txn.currency
 
+        bank_meta: dict = {"plaid_id": txn.plaid_id}
+        if txn.name:
+            bank_meta["plaid_name"] = txn.name
+        if txn.merchant_name:
+            bank_meta["plaid_merchant"] = txn.merchant_name
+        if txn.plaid_category_primary:
+            bank_meta["plaid_category"] = txn.plaid_category_primary
+
+        # Use Expenses:FIXME for both directions — beancount-import's UI only
+        # recognizes this exact account as the editable placeholder.
         if txn.amount > 0:
-            # Expense
             postings = [
                 self._make_posting("Expenses:FIXME", Amount(amount_val, currency), meta=None),
-                self._make_posting(bank_account, Amount(-amount_val, currency), meta={"plaid_id": txn.plaid_id}),
+                self._make_posting(bank_account, Amount(-amount_val, currency), meta=bank_meta),
             ]
         else:
-            # Income
             postings = [
-                self._make_posting(bank_account, Amount(-amount_val, currency), meta={"plaid_id": txn.plaid_id}),
-                self._make_posting("Income:FIXME", Amount(amount_val, currency), meta=None),
+                self._make_posting(bank_account, Amount(-amount_val, currency), meta=bank_meta),
+                self._make_posting("Expenses:FIXME", Amount(amount_val, currency), meta=None),
             ]
 
         transaction = Transaction(
@@ -298,15 +394,178 @@ table {{ border-collapse: collapse; }}
             info={"type": "text/plain", "filename": f"plaid:{txn.plaid_id}"},
         )
 
-    def _make_posting(self, account, amount, meta=None):
+    def _make_investment_import_result(self, txn: PlaidTransaction, raw: dict) -> Optional[ImportResult]:
+        """Build a Transaction for an investment activity (buy, sell, dividend, etc).
+
+        For buy/sell, generates per-ticker subaccount postings with cost basis.
+        For cash activities (dividend/interest/fee/transfer), generates a cash
+        posting plus an Expenses:FIXME placeholder for reconcile.
+        """
+        from beancount.core.data import CostSpec
+
+        base = self.account_mapping.get(txn.account_id)
+        if base is None:
+            return None  # Unmapped — skip
+
+        cash_account = f"{base}:Cash"
+        ticker = raw.get("ticker_symbol")
+        qty = raw.get("quantity")
+        price = raw.get("price")
+        amount = raw.get("amount")
+        currency = txn.currency
+        txn_type = (raw.get("type") or "").lower()
+
+        # Transaction-level meta minimal so transaction merging isn't blocked.
+        # Plaid-specific keys go on the cleared posting below.
+        meta = new_metadata("<plaid>", 0)
+        meta["filename"] = "<plaid>"
+        meta["lineno"] = 0
+
+        cleared_meta: dict = {"plaid_id": txn.plaid_id}
+        if raw.get("name"):
+            cleared_meta["plaid_name"] = raw["name"]
+        if ticker:
+            cleared_meta["ticker"] = ticker
+        cleared_meta["plaid_type"] = txn_type
+        cleared_meta["plaid_subtype"] = (raw.get("subtype") or "").lower()
+
+        amount_d = D(str(amount)) if amount is not None else D("0")
+
+        # Detect option contracts: ticker like AAPL240614C00220000 (root + YYMMDD + C/P + strike)
+        is_option = bool(ticker and re.match(r"^[A-Z]+\d{6}[CP]\d+$", ticker))
+        cap_gains = (
+            "Income:Capital-Gains:Schwab:Options" if is_option
+            else "Income:Capital-Gains:Schwab"
+        )
+
+        postings: list = []
+        if txn_type == "buy" and ticker and qty:
+            ticker_account = f"{base}:{ticker}"
+            qty_d = D(str(qty))
+            if is_option:
+                # Use total-cost lot syntax {{ total USD, date }} so the contract
+                # multiplier (100 shares per contract) is captured implicitly.
+                postings = [
+                    self._make_posting(
+                        ticker_account,
+                        Amount(qty_d, ticker),
+                        cost=CostSpec(MISSING, amount_d, currency, txn.date, None, False),
+                        meta=cleared_meta,
+                    ),
+                    self._make_posting(
+                        cash_account,
+                        Amount(-amount_d, currency),
+                        meta=cleared_meta,
+                    ),
+                ]
+            else:
+                price_d = D(str(price)) if price else (amount_d / qty_d if qty_d else D("0"))
+                postings = [
+                    self._make_posting(
+                        ticker_account,
+                        Amount(qty_d, ticker),
+                        cost=Cost(price_d, currency, txn.date, None),
+                        meta=cleared_meta,
+                    ),
+                    self._make_posting(
+                        cash_account,
+                        Amount(-amount_d, currency),
+                        meta=cleared_meta,
+                    ),
+                ]
+        elif txn_type == "sell" and ticker and qty:
+            ticker_account = f"{base}:{ticker}"
+            qty_d = D(str(qty))
+            sell_qty = -abs(qty_d)
+            # For options: per-unit sale price = total proceeds / contracts so the
+            # @ price is per-contract, matching the per-contract cost basis.
+            if is_option:
+                sale_per_unit = abs(amount_d) / abs(qty_d) if qty_d else None
+            else:
+                sale_per_unit = D(str(price)) if price else None
+            postings = [
+                self._make_posting(
+                    ticker_account,
+                    Amount(sell_qty, ticker),
+                    cost=CostSpec(None, None, currency, None, None, None),
+                    price=Amount(sale_per_unit, currency) if sale_per_unit else None,
+                    meta=cleared_meta,
+                ),
+                self._make_posting(
+                    cash_account,
+                    Amount(-amount_d, currency),
+                    meta=cleared_meta,
+                ),
+                # Auto-balance into capital gains (rename to short/long-term as needed)
+                self._make_posting(cap_gains, None, meta=None),
+            ]
+        elif (
+            txn_type == "transfer" and is_option and qty
+            and abs(amount_d) < D("0.01")
+        ):
+            # OPTIONEXPIRATION — close the position with no cash movement;
+            # cost basis becomes a realized loss against capital gains.
+            ticker_account = f"{base}:{ticker}"
+            qty_d = D(str(qty))
+            postings = [
+                self._make_posting(
+                    ticker_account,
+                    Amount(-abs(qty_d), ticker),
+                    cost=CostSpec(None, None, currency, None, None, None),
+                    price=Amount(D("0"), currency),
+                    meta=cleared_meta,
+                ),
+                self._make_posting(cap_gains, None, meta=None),
+            ]
+        else:
+            # Cash activity: dividend, interest, fee, transfer, etc.
+            # Plaid: positive amount = money leaving cash; negative = money entering.
+            name_upper = (raw.get("name") or "").upper()
+            is_futures_sweep = "SWEEP" in name_upper and "FUTURES" in name_upper
+            other_account = (
+                "Assets:Schwab:Futures" if is_futures_sweep else "Expenses:FIXME"
+            )
+            other_meta = cleared_meta if is_futures_sweep else None
+            postings = [
+                self._make_posting(
+                    cash_account,
+                    Amount(-amount_d, currency),
+                    meta=cleared_meta,
+                ),
+                self._make_posting(
+                    other_account, Amount(amount_d, currency), meta=other_meta
+                ),
+            ]
+
+        payee = ticker or "Schwab"
+        narration = raw.get("name", "") or ""
+
+        transaction = Transaction(
+            meta=meta,
+            date=txn.date,
+            flag="*",
+            payee=payee,
+            narration=narration,
+            tags=frozenset(),
+            links=frozenset(),
+            postings=postings,
+        )
+
+        return ImportResult(
+            date=txn.date,
+            entries=[transaction],
+            info={"type": "text/plain", "filename": f"plaid:{txn.plaid_id}"},
+        )
+
+    def _make_posting(self, account, amount, cost=None, price=None, meta=None):
         """Create a beancount Posting."""
         from beancount.core.data import Posting
 
         return Posting(
             account=account,
             units=amount,
-            cost=None,
-            price=None,
+            cost=cost,
+            price=price,
             flag=None,
             meta=meta or {},
         )

@@ -1,7 +1,7 @@
 """Format Plaid transactions as Beancount entries and write to the ledger."""
 
 import json
-from datetime import date
+
 from pathlib import Path
 
 import yaml
@@ -32,7 +32,6 @@ class Formatter:
         entries = []
 
         for result in results:
-            institution = result.get("institution", "unknown")
             for txn in result["added"]:
                 txn_id = txn["transaction_id"]
 
@@ -115,9 +114,57 @@ class Formatter:
         entry = "\n".join([header, metadata] + lines) + "\n"
         return entry, needs_review
 
+    def rebuild_from_raw(self, raw_dir: Path = Path("imports/raw")) -> dict:
+        """Rebuild transactions.beancount from all local raw JSON files.
+
+        Deduplicates by transaction_id and sorts chronologically.
+        Updates imported_ids.json to match.
+        """
+        seen_ids: set[str] = set()
+        all_txns: list[dict] = []
+
+        for raw_file in sorted(raw_dir.glob("**/*.json")):
+            try:
+                data = json.loads(raw_file.read_text())
+            except (json.JSONDecodeError, OSError):
+                continue
+            for txn in data.get("added", []):
+                txn_id = txn["transaction_id"]
+                if txn_id not in seen_ids and not txn.get("pending", False):
+                    seen_ids.add(txn_id)
+                    all_txns.append(txn)
+
+        all_txns.sort(key=lambda t: t["date"])
+
+        entries = []
+        needs_review_count = 0
+        for txn in all_txns:
+            entry, needs_review = self._format_transaction(txn)
+            entries.append(entry)
+            if needs_review:
+                needs_review_count += 1
+
+        header = (
+            "; ============================================================\n"
+            "; Imported Transactions (managed by Plaid importer)\n"
+            "; ============================================================\n"
+            "; Do not edit manually — this file is written by the importer.\n"
+            "; Use journal.beancount for manual entries.\n"
+        )
+        with open(TRANSACTIONS_FILE, "w", encoding="utf-8") as f:
+            f.write(header)
+            for entry in entries:
+                f.write("\n")
+                f.write(entry)
+
+        self.imported_ids = seen_ids
+        self._save_imported_ids()
+
+        return {"total": len(all_txns), "needs_review": needs_review_count}
+
     def _append_to_ledger(self, entries: list[str]) -> None:
         """Append formatted entries to transactions.beancount."""
-        with open(TRANSACTIONS_FILE, "a") as f:
+        with open(TRANSACTIONS_FILE, "a", encoding="utf-8") as f:
             f.write("\n")
             for entry in entries:
                 f.write(entry)

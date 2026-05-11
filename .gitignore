@@ -9,6 +9,21 @@ imports/raw/
 # Importer state
 importer_state/
 
+# Personal ledger data (transactions, balances, prices, journal entries)
+ledger/*.beancount
+
+# Account ID -> beancount mapping (contains identifying Plaid IDs)
+config/accounts.yaml
+
+# Document attachments (statements, receipts)
+documents/
+
+# yfinance ticker info cache
+.ticker_info.yahoo.cache
+
+# Raw CSV exports from banks
+*.csv
+
 # Python
 __pycache__/
 *.pyc

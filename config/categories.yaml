@@ -33,19 +33,3 @@ rules:
   # Insurance
   - payee: "(?i)geico|state farm|allstate|progressive|blue cross|aetna|united health"
     account: "Expenses:Insurance"
-
-# Plaid category fallback mapping.
-# Maps Plaid's personal_finance_category.primary to Beancount accounts.
-plaid_category_map:
-  FOOD_AND_DRINK: "Expenses:Food:Restaurants"
-  GROCERIES: "Expenses:Food:Groceries"
-  TRANSPORTATION: "Expenses:Transport:Auto"
-  RENT_AND_UTILITIES: "Expenses:Housing:Utilities"
-  ENTERTAINMENT: "Expenses:Entertainment"
-  MEDICAL: "Expenses:Health"
-  SHOPPING: "Expenses:Shopping"
-  PERSONAL_CARE: "Expenses:Health"
-  GENERAL_MERCHANDISE: "Expenses:Shopping"
-  INCOME: "Income:Other"
-  TRANSFER_IN: "Assets:Bank:Checking"
-  TRANSFER_OUT: "Assets:Bank:Checking"
