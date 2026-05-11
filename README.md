@@ -1,6 +1,6 @@
 # Beancount Plaid Importer
 
-Plain-text double-entry bookkeeping with [Beancount](https://beancount.github.io/), powered by [Plaid](https://plaid.com/) for automatic bank transaction imports and [beancount-import](https://github.com/jbms/beancount-import) for interactive reconciliation.
+Plain-text double-entry bookkeeping with [Beancount](https://beancount.github.io/), powered by [Plaid](https://plaid.com/) for automatic bank transaction imports and [beancount-import](https://github.com/jbms/beancount-import) for interactive reconciliation. Ships with a unified dashboard that wraps Plaid Link, sync, reconcile, and Fava in a single browser tab.
 
 ## Why Plaid?
 
@@ -8,33 +8,49 @@ Traditional beancount importers rely on CSV/OFX exports from your bank. Banks ch
 
 ## Features
 
-- **Plaid integration** — connect any supported bank, pull transactions via API
-- **beancount-import UI** — web-based reconciliation with smart matching and a classifier that learns your categorization patterns over time
-- **Fava** — clean web interface for viewing your ledger
-- **Secure token storage** — Plaid access tokens stored in OS keyring (GNOME Keyring / macOS Keychain), not plaintext
-- **Rule-based categorization** — YAML config for mapping merchants to accounts, with Plaid categories as fallback
+- **Unified dashboard** — one command, one URL, tabs for Link / Sync / Reconcile / Fava
+- **Plaid integration** — depository, credit, and investment accounts (stocks, ETFs, options) via a single API
+- **Investment support** — per-ticker subaccounts with cost basis, option contract multiplier handling, auto-routed dividend/cap-gains/interest, OPTIONEXPIRATION close-outs
+- **fava-investor** — asset allocation, tax-loss harvesting, cash drag, gains minimizer
+- **Holdings reconciliation** — balance assertions auto-generated from Plaid holdings; ledger mismatches surface as actionable diffs
+- **Auto price + commodity directives** — pulled from Plaid securities + Yahoo metadata
+- **Transfer-pair merging** — internal account transfers auto-combined into single 2-leg transactions in reconcile
+- **Counterparty-cleaned payees** — PayPal/Venmo/ACH cruft replaced with the actual entity name
+- **Secure token storage** — Plaid access tokens stored in OS keyring (macOS Keychain / GNOME Keyring), never plaintext
 - **Document management** — attach receipts and statements to accounts via Fava
 
 ## Project Structure
 
 ```
 .
-├── ledger/                    # Beancount ledger files
-│   ├── firstbean.beancount    # Entry point (includes all others)
-│   ├── accounts.beancount     # Account definitions
-│   ├── transactions.beancount # Imported transactions
-│   ├── journal.beancount      # Manual entries
-│   ├── prices.beancount       # Price directives
-│   ├── retained.beancount     # Year-end equity
-│   ├── ignored.beancount      # Excluded transactions
-│   └── budget.beancount       # Budget directives
-├── documents/                 # Receipts/statements by account
+├── ledger/                       # Beancount ledger (gitignored — yours stays local)
+│   ├── firstbean.beancount       # Entry point: includes all others
+│   ├── accounts.beancount        # Account definitions
+│   ├── commodities.beancount     # Tickers + asset_allocation_* metadata
+│   ├── transactions.beancount    # Confirmed transactions (written by reconcile)
+│   ├── prices.beancount          # Price directives (auto-updated from Plaid)
+│   ├── balances.beancount        # Balance assertions (auto-updated from Plaid)
+│   ├── historical.beancount      # Pre-Plaid historical data (optional)
+│   ├── historical_accounts.beancount  # Opens/closes for legacy accounts
+│   ├── journal.beancount         # Manual entries + Fava extension config
+│   ├── retained.beancount        # Year-end opening balances
+│   ├── ignored.beancount         # Excluded transactions
+│   └── budget.beancount          # Budget directives
 ├── config/
-│   ├── accounts.yaml          # Plaid account ID → beancount account mapping
-│   └── categories.yaml        # Categorization rules
-├── importer/                  # Python package (Plaid importer + CLI)
-├── pyproject.toml
-└── run.py                     # Standalone beancount-import launcher
+│   ├── accounts.yaml             # Plaid account ID → beancount account map (gitignored)
+│   └── categories.yaml           # Regex categorization rules
+├── importer/                     # Python package
+│   ├── cli.py                    # `bean-import` entry point
+│   ├── link.py                   # Plaid Link flow + dashboard server
+│   ├── fetcher.py                # transactions/sync + investments/transactions
+│   ├── plaid_source.py           # beancount-import Source plugin
+│   ├── holdings.py               # prices/balances/holdings reconciliation
+│   ├── formatter.py              # Legacy formatter (rarely used)
+│   └── categorizer.py            # Regex rule engine
+├── imports/raw/                  # Saved Plaid JSON responses (gitignored)
+├── importer_state/               # Sync cursors + dedup state (gitignored)
+├── documents/                    # Receipts/statements (gitignored)
+└── pyproject.toml
 ```
 
 ## Setup
@@ -42,7 +58,7 @@ Traditional beancount importers rely on CSV/OFX exports from your bank. Banks ch
 ### Prerequisites
 
 - Python 3.10+
-- A [Plaid](https://dashboard.plaid.com/signup) account (free for Development tier, 100 linked items)
+- A [Plaid](https://dashboard.plaid.com/signup) account (development tier is free for up to 100 linked items)
 
 ### Install
 
@@ -50,6 +66,7 @@ Traditional beancount importers rely on CSV/OFX exports from your bank. Banks ch
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .
+pip install fava-investor   # optional, enables Investor tab in Fava
 ```
 
 ### Configure Plaid
@@ -63,78 +80,103 @@ Edit `.env` with your Plaid credentials from https://dashboard.plaid.com/team/ke
 ```
 PLAID_CLIENT_ID=your_client_id
 PLAID_SECRET=your_secret
-PLAID_ENV=sandbox
+PLAID_ENV=sandbox        # or 'development' / 'production'
 ```
 
-Use `sandbox` for testing (credentials: `user_good` / `pass_good`), then switch to `development` for real banks.
-
-### Connect a bank
+## The Dashboard (recommended workflow)
 
 ```bash
-bean-import link
+bean-import dashboard
 ```
 
-Opens a browser at http://localhost:5123. Connect your bank through Plaid Link. Access tokens are stored in your OS keyring.
+Opens http://localhost:5123 with four tabs:
 
-### Map accounts
+| Tab | What it does |
+|---|---|
+| **Link** | Connect bank or credit card / 401k / brokerage via Plaid Link |
+| **Sync** | "Sync Transactions" pulls new activity from all linked institutions; "Refresh Prices & Holdings" updates `prices.beancount`, `balances.beancount`, and `commodities.beancount`, then reports any position discrepancies + bean-check errors |
+| **Reconcile** | beancount-import UI — confirm/edit pending transactions; classifier learns from your choices |
+| **Fava** | Full ledger view — balance sheet, income statement, investor reports |
 
-After linking, edit `config/accounts.yaml` to map Plaid account IDs to beancount accounts:
+Press `Ctrl+C` in the terminal to shut all three services down cleanly.
+
+### Day-to-day flow
+
+1. **Link** a bank (first time only) — pick "Connect Bank / Credit Card" for most institutions, "Connect 401k / Brokerage" for retirement-only providers (Voya, Fidelity NetBenefits, etc.).
+2. After linking, edit `config/accounts.yaml` to map each Plaid account ID to a beancount account. Run `bean-import accounts` to list the IDs with their bank name and last-4 digits.
+3. Click **Sync Transactions** to pull new activity.
+4. Click **Refresh Prices & Holdings** to update prices, balance assertions, and auto-add commodity directives for any new tickers.
+5. Open **Reconcile** to confirm pending transactions. Transfer pairs auto-merge. Investment buys/sells handle cost basis automatically. Dividends auto-route to your capital-gains account after a few examples (use **Retrain** in the UI if the classifier feels stale).
+6. Open **Fava** to view the ledger, check asset allocation under the Investor tab, etc.
+
+## Account mapping
+
+`config/accounts.yaml` maps each Plaid account ID to a beancount account:
 
 ```yaml
 accounts:
-  plaid_account_id_1: Assets:Bank:Checking
-  plaid_account_id_2: Assets:Bank:Savings
-  plaid_account_id_3: Liabilities:CreditCard
+  NdzrEDBk1B...:  Assets:FACU:Ownership         # Ownership Account ...0000
+  z18vwJQBZQ...:  Assets:FACU:Checking          # High Yield eChecking ...0700
+  YKz9m0aqba...:  Liabilities:FACU:Visa         # Traditional Secure Visa ...5000
+  BmPYzAKXaY...:  Assets:Schwab:Brokerage       # Schwab Individual ...0427
 ```
 
-## Usage
-
-```bash
-# Pull new transactions from Plaid
-bean-import sync
-
-# Review and categorize in the web UI
-bean-import reconcile
-
-# Quick terminal-based categorization
-bean-import categorize
-
-# Validate the ledger
-bean-import check
-
-# View in Fava
-fava ledger/firstbean.beancount
-
-# Show linked accounts
-bean-import accounts
-```
+For investment accounts, the mapping points to the **base** account; per-ticker subaccounts (`Assets:Schwab:Brokerage:VTI`, `:Cash`, etc.) are auto-opened by the importer when needed.
 
 ## Categorization
 
-Edit `config/categories.yaml` to add rules:
+`config/categories.yaml` holds regex rules:
 
 ```yaml
 rules:
-  - payee: "(?i)whole foods|trader joe"
-    account: "Expenses:Food:Groceries"
-  - payee: "(?i)starbucks|dunkin"
-    account: "Expenses:Food:Restaurants"
+  - payee: "(?i)whole foods|trader joe|costco"
+    account: "Expenses:Food:Grocery"
+  - payee: "(?i)dividend deposit|qualified div"
+    account: "Income:Dividend:Schwab"
 ```
 
-Rules are evaluated top-to-bottom (first match wins). Unmatched transactions fall back to Plaid's built-in categories, then to `Expenses:Uncategorized` with a `#needs-review` tag.
+Rules are evaluated top-to-bottom, first match wins. Unmatched transactions fall back to `Expenses:FIXME` in the reconcile UI where you pick the right account. The classifier picks up patterns from your confirmations and auto-suggests on future similar transactions.
 
-The beancount-import reconciliation UI also trains a classifier from your past categorization decisions, improving predictions over time.
+## CLI reference
+
+Most things are reachable through the dashboard, but the underlying commands are:
+
+```bash
+bean-import dashboard          # Launches Link/Sync/Reconcile/Fava in one tab (recommended)
+bean-import link               # Standalone Plaid Link server
+bean-import sync               # Pull new transactions from Plaid → imports/raw/
+bean-import holdings           # Refresh prices, balances, commodities; report diffs
+bean-import reconcile          # Standalone beancount-import web UI
+bean-import accounts           # List linked accounts with names + mappings
+bean-import check              # Run bean-check on the ledger
+bean-import rebuild            # Rebuild transactions.beancount from raw JSON (rarely needed)
+```
+
+## Investment-specific notes
+
+- **Options** use total-cost lot syntax (`{{ total USD, date }}`) to capture the 100-share contract multiplier. Sells use `{}` lot matching + total-price `@@`, with realized P&L routed to `Income:Capital-Gains:Schwab:Options`.
+- **OPTIONEXPIRATION** events (Plaid sends them as `transfer/transfer` with amount=0) auto-close the position with the cost basis becoming a realized loss.
+- **Schwab Futures** — Plaid only sees the cash sweeps in/out of brokerage, not the trades. Sweeps auto-route to `Assets:Schwab:Futures`. Periodically book a manual P&L journal entry against your Schwab Futures statement to zero out that account.
+- **Cost basis gap** — if you have positions Plaid reports that aren't in the ledger (e.g., bought before sync coverage), use beancount `pad` directives in `journal.beancount` to bootstrap.
 
 ## Documents
 
-Store receipts and statements in `documents/`, organized by account:
+Store receipts and statements in `documents/`, organized by account, with a date prefix:
 
 ```
 documents/
   Expenses/Food/Restaurants/
     2026-03-12_McDonalds_Receipt.png
-  Assets/Bank/Checking/
-    2026-03-31_Bank_Statement.pdf
+  Assets/Schwab/Brokerage/
+    2026-03-31_Schwab_Statement.pdf
 ```
 
-Files must be prefixed with a date (`YYYY-MM-DD`). They appear in Fava's Documents tab linked to the corresponding account.
+They appear in Fava's Documents tab linked to the corresponding account.
+
+## Privacy
+
+Your personal data is kept out of git:
+
+- `ledger/*.beancount`, `config/accounts.yaml`, `documents/`, `imports/raw/`, `importer_state/`, `*.csv`, and `.env` are all gitignored.
+- The tracked versions in this repo are templates — they don't contain real transactions or account IDs.
+- If you fork this repo and want to keep your ledger private while still pulling upstream changes, run `git update-index --skip-worktree ledger/*.beancount config/accounts.yaml` so git ignores your local edits.
