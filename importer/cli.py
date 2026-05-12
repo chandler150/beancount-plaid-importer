@@ -256,6 +256,49 @@ def reconcile(port: int):
 
     bi_reconcile.stage_missing_accounts = _stage_missing_accounts_early
 
+    # Patch beancount-import's static handler to inject custom keybindings:
+    #   'l' → triggers Link (forwards to existing '^' shortcut)
+    #   't' → triggers Tag  (forwards to existing '#' shortcut, overriding Retrain)
+    # Listens in capture phase so it fires before beancount-import's own handler.
+    import beancount_import.webserver as bi_webserver
+    import pkg_resources
+    _original_static_get = bi_webserver.StaticHandler.get
+
+    KEYBIND_SCRIPT = b"""
+<script>
+(function () {
+  function isTyping(el) {
+    if (!el) return false;
+    var tag = (el.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || el.isContentEditable;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTyping(e.target)) return;
+    var remap = null;
+    if (e.key === 'l') remap = '^';
+    else if (e.key === 't') remap = '#';
+    if (!remap) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var ev = new KeyboardEvent('keydown', { key: remap, bubbles: true, cancelable: true });
+    window.dispatchEvent(ev);
+  }, true);
+})();
+</script>
+"""
+
+    def _patched_static_get(self, name):
+        if name == '' or name == 'index.html':
+            self.set_header('Content-Type', 'text/html')
+            contents = pkg_resources.resource_string('beancount_import', 'frontend_dist/index.html')
+            contents = contents.replace(b'</body>', KEYBIND_SCRIPT + b'</body>')
+            self.write(contents)
+            return
+        return _original_static_get(self, name)
+
+    bi_webserver.StaticHandler.get = _patched_static_get
+
     from beancount_import.webserver import main as webserver_main
 
     data_sources = json.dumps([{

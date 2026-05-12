@@ -201,9 +201,16 @@ table {{ border-collapse: collapse; }}
 
         This is called by beancount-import's reconciler when starting up.
         """
-        # Declare which accounts we're authoritative for
-        for beancount_account in self.account_mapping.values():
+        # Declare which accounts we're authoritative for. Include base accounts
+        # AND `:Cash` subaccounts so the classifier can train on cash-side
+        # transactions (dividends, interest, fees). Per-ticker subaccounts are
+        # intentionally NOT registered — every buy/sell would contribute a
+        # cleared→cleared training pair that biases the classifier toward
+        # predicting Cash for unrelated transactions.
+        base_accounts = set(self.account_mapping.values())
+        for beancount_account in base_accounts:
             results.add_account(beancount_account)
+            results.add_account(f"{beancount_account}:Cash")
 
         # Collect plaid_ids already in the journal so we don't re-offer them.
         already_imported: set[str] = set()
