@@ -37,7 +37,7 @@ Traditional beancount importers rely on CSV/OFX exports from your bank. Banks ch
 │   ├── ignored.beancount         # Excluded transactions
 │   └── budget.beancount          # Budget directives
 ├── config/
-│   ├── accounts.yaml             # Plaid account ID → beancount account map (gitignored)
+│   ├── accounts.example.yaml     # template; copy to accounts.yaml (gitignored)
 │   └── categories.yaml           # Regex categorization rules
 ├── importer/                     # Python package
 │   ├── cli.py                    # `bean-import` entry point
@@ -103,7 +103,7 @@ Press `Ctrl+C` in the terminal to shut all three services down cleanly.
 ### Day-to-day flow
 
 1. **Link** a bank (first time only) — pick "Connect Bank / Credit Card" for most institutions, "Connect 401k / Brokerage" for retirement-only providers (Voya, Fidelity NetBenefits, etc.).
-2. After linking, edit `config/accounts.yaml` to map each Plaid account ID to a beancount account. Run `bean-import accounts` to list the IDs with their bank name and last-4 digits.
+2. After linking, copy `config/accounts.example.yaml` to `config/accounts.yaml` and edit it to map each Plaid account ID to a beancount account. Run `bean-import accounts` to list the IDs with their bank name and last-4 digits.
 3. Click **Sync Transactions** to pull new activity.
 4. Click **Refresh Prices & Holdings** to update prices, balance assertions, and auto-add commodity directives for any new tickers.
 5. Open **Reconcile** to confirm pending transactions. Transfer pairs auto-merge. Investment buys/sells handle cost basis automatically. Dividends auto-route to your capital-gains account after a few examples (use **Retrain** in the UI if the classifier feels stale).
@@ -178,8 +178,8 @@ They appear in Fava's Documents tab linked to the corresponding account.
 Your personal data is kept out of git:
 
 - `ledger/*.beancount`, `config/accounts.yaml`, `documents/`, `imports/raw/`, `importer_state/`, `*.csv`, and `.env` are all gitignored.
-- The tracked versions in this repo are templates — they don't contain real transactions or account IDs.
-- If you fork this repo and want to keep your ledger private while still pulling upstream changes, run `git update-index --skip-worktree ledger/*.beancount config/accounts.yaml` so git ignores your local edits.
+- The tracked `ledger/*.beancount` files are templates. They don't contain real transactions. `config/accounts.yaml` isn't tracked; start from `config/accounts.example.yaml`.
+- If you fork this repo and want to keep your ledger private while still pulling upstream changes, run `git update-index --skip-worktree ledger/*.beancount` so git ignores your local edits.
 
 ### PII checks
 

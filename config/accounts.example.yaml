@@ -1,0 +1,12 @@
+# Maps Plaid account IDs to Beancount account names.
+# Copy this file to config/accounts.yaml (gitignored) and edit that copy.
+# After linking a bank via `bean-import link`, run `bean-import accounts`
+# to list each Plaid account ID, then add one line per account.
+#
+# Format:
+#   plaid_account_id: beancount_account_name
+
+accounts:
+  <plaid-account-id>: Assets:Bank:Checking
+  <plaid-account-id-2>: Assets:Bank:Savings
+  <plaid-account-id-3>: Liabilities:CreditCard
