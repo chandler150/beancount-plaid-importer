@@ -136,12 +136,24 @@ def sync():
     click.echo(f"Syncing {len(tokens)} institution(s)...")
     results = sync_all()
 
+    failed = []
     for r in results:
+        if r.get("error_code"):
+            failed.append(r)
+            click.echo(f"  {r['institution']}: FAILED ({r['error_code']}) {r['error']}")
+            continue
         kind = "investments" if r.get("is_investments") else "transactions"
         added = len(r.get("added", []))
         click.echo(f"  {r['institution']} ({kind}): {added} new")
 
+    if any(r["needs_relink"] for r in failed):
+        click.echo(
+            "\nSome connections need you to log in again: open `bean-import dashboard`, "
+            "go to the Link tab, and click Reconnect next to them."
+        )
     click.echo("\nRun `bean-import reconcile` to review and import.")
+    if failed:
+        sys.exit(1)
 
 
 @cli.command()

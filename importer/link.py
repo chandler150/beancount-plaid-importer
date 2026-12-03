@@ -42,6 +42,14 @@ def create_link_app() -> Flask:
         results = sync_all()
         summary = []
         for r in results:
+            if r.get("error_code"):
+                summary.append({
+                    "institution": r.get("institution", "?"),
+                    "error_code": r["error_code"],
+                    "error": r["error"],
+                    "needs_relink": r["needs_relink"],
+                })
+                continue
             kind = "investments" if r.get("is_investments") else "transactions"
             summary.append({
                 "institution": r.get("institution", "?"),
@@ -49,6 +57,29 @@ def create_link_app() -> Flask:
                 "added": len(r.get("added", [])),
             })
         return jsonify({"results": summary})
+
+    @app.route("/api/institutions")
+    def api_institutions():
+        """List linked institutions with their Plaid connection status."""
+        from plaid.model.item_get_request import ItemGetRequest
+        from .fetcher import RELINK_ERROR_CODES, plaid_error_info
+
+        out = []
+        for t in get_access_tokens():
+            entry = {"institution": t["institution_name"]}
+            try:
+                item = client.item_get(ItemGetRequest(access_token=t["access_token"])).item
+                err = item.get("error")
+                if err:
+                    entry.update(
+                        error_code=err["error_code"],
+                        error=err.get("display_message") or err.get("error_message"),
+                        needs_relink=err["error_code"] in RELINK_ERROR_CODES,
+                    )
+            except Exception as e:  # noqa: BLE001 — shown in the UI
+                entry.update(plaid_error_info(e))
+            out.append(entry)
+        return jsonify({"institutions": out})
 
     @app.route("/api/holdings", methods=["POST"])
     def api_holdings():
@@ -78,8 +109,22 @@ def create_link_app() -> Flask:
     def create_link_token():
         # Allow caller to override product set for retirement-only institutions
         # (Voya, Fidelity NetBenefits, etc.) that don't expose transactions.
-        mode = (request.json or {}).get("mode") if request.is_json else None
-        if mode == "investments":
+        body = (request.json or {}) if request.is_json else {}
+        mode = body.get("mode")
+        if body.get("institution"):
+            # Update mode: re-authenticate an existing item. Passing its
+            # access_token (and no products) keeps the same item, account IDs
+            # and sync cursor, so nothing is re-imported. No token exchange
+            # is needed afterwards: the access_token stays valid.
+            token = next(
+                (t for t in get_access_tokens()
+                 if t["institution_name"] == body["institution"]),
+                None,
+            )
+            if token is None:
+                return jsonify({"error": f"Unknown institution {body['institution']!r}"}), 404
+            kwargs = dict(access_token=token["access_token"])
+        elif mode == "investments":
             kwargs = dict(products=[Products("investments")])
         else:
             kwargs = dict(
@@ -174,6 +219,15 @@ LINK_HTML = """\
                  background: #0a85ea; color: white; border-radius: 6px; }
         button:hover { background: #0770c7; }
         #status { margin-top: 24px; color: #555; }
+        #institutions { margin: 40px auto 0; text-align: left; max-width: 480px; }
+        #institutions h2 { font-size: 16px; margin-bottom: 8px; }
+        .inst { display: flex; align-items: center; gap: 10px; padding: 8px 0;
+                border-bottom: 1px solid #eee; }
+        .inst .name { flex: 1; }
+        .inst .state { font-size: 13px; color: #2b9c5b; }
+        .inst.bad .state { color: #c0392b; }
+        .inst button { padding: 6px 14px; font-size: 14px; background: #888; }
+        .inst.bad button { background: #c0392b; }
     </style>
 </head>
 <body>
@@ -183,17 +237,56 @@ LINK_HTML = """\
     <button id="link-inv-btn" onclick="startLink('investments')" style="margin-left: 8px; background: #555;">Connect 401k / Brokerage</button>
     <div id="status"></div>
 
+    <div id="institutions"><h2>Connected institutions</h2><div id="inst-list">Checking status...</div></div>
+
     <script>
-        async function startLink(mode) {
+        async function loadInstitutions() {
+            const list = document.getElementById('inst-list');
+            try {
+                const resp = await fetch('/api/institutions');
+                const { institutions } = await resp.json();
+                list.textContent = '';
+                if (!institutions.length) { list.textContent = 'None yet.'; return; }
+                for (const inst of institutions) {
+                    const row = document.createElement('div');
+                    row.className = 'inst' + (inst.error_code ? ' bad' : '');
+                    const name = document.createElement('span');
+                    name.className = 'name';
+                    name.textContent = inst.institution;
+                    const state = document.createElement('span');
+                    state.className = 'state';
+                    state.textContent = inst.error_code
+                        ? (inst.needs_relink ? 'Login required' : inst.error_code)
+                        : 'OK';
+                    if (inst.error) state.title = inst.error;
+                    const btn = document.createElement('button');
+                    btn.textContent = 'Reconnect';
+                    btn.onclick = () => startLink(null, inst.institution);
+                    row.append(name, state, btn);
+                    list.appendChild(row);
+                }
+            } catch (e) {
+                list.textContent = 'Could not load status: ' + e.message;
+            }
+        }
+        loadInstitutions();
+
+        // institution set => Link update mode for that existing connection.
+        async function startLink(mode, institution) {
             const statusEl = document.getElementById('status');
             statusEl.textContent = 'Initializing...';
 
             const resp = await fetch('/api/create_link_token', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(mode ? { mode } : {}),
+                body: JSON.stringify(institution ? { institution } : (mode ? { mode } : {})),
             });
-            const { link_token } = await resp.json();
+            const tokenResp = await resp.json();
+            if (!resp.ok) {
+                statusEl.textContent = 'Error: ' + (tokenResp.error || resp.statusText);
+                return;
+            }
+            const { link_token } = tokenResp;
 
             const handler = Plaid.create({
                 token: link_token,
@@ -201,6 +294,16 @@ LINK_HTML = """\
                     console.log('[Plaid Link]', eventName, metadata);
                 },
                 onSuccess: async (public_token, metadata) => {
+                    if (institution) {
+                        // Update mode: the existing access token is valid again; no exchange.
+                        statusEl.textContent = '';
+                        const strong = document.createElement('strong');
+                        strong.textContent = 'Reconnected: ' + institution;
+                        statusEl.appendChild(strong);
+                        statusEl.appendChild(document.createTextNode(' — you can sync now.'));
+                        loadInstitutions();
+                        return;
+                    }
                     statusEl.textContent = 'Exchanging token...';
                     const exchResp = await fetch('/api/exchange_token', {
                         method: 'POST',
@@ -221,9 +324,11 @@ LINK_HTML = """\
                     code.textContent = 'bean-import sync';
                     statusEl.appendChild(code);
                     document.getElementById('link-btn').textContent = 'Connect Another Account';
+                    loadInstitutions();
                 },
                 onExit: (err) => {
-                    if (err) statusEl.textContent = 'Error: ' + err.display_message;
+                    if (err) statusEl.textContent = 'Error: ' + (err.display_message || err.error_message || err.error_code);
+                    else statusEl.textContent = '';
                 },
             });
             handler.open();
@@ -370,10 +475,15 @@ DASHBOARD_HTML = """\
                 if (!results.length) {
                     syncOutput.textContent = 'No linked institutions yet. Use the Link tab.';
                 } else {
-                    syncOutput.textContent = results
-                        .map(r => `  ${r.institution} (${r.kind}): ${r.added} new`)
-                        .join('\\n')
-                        + '\\n\\nDone — switch to Reconcile to review.';
+                    let out = results
+                        .map(r => r.error_code
+                            ? `  ${r.institution}: FAILED (${r.error_code}) ${r.error}`
+                            : `  ${r.institution} (${r.kind}): ${r.added} new`)
+                        .join('\\n');
+                    if (results.some(r => r.needs_relink)) {
+                        out += '\\n\\nSome connections need you to log in again: go to the Link tab and click Reconnect.';
+                    }
+                    syncOutput.textContent = out + '\\n\\nDone — switch to Reconcile to review.';
                 }
             } catch (e) {
                 syncOutput.textContent = 'Error: ' + e.message;

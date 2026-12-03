@@ -79,22 +79,60 @@ def sync_all() -> list[dict]:
         return results
 
     for token_data in tokens:
-        result = sync_transactions(
-            access_token=token_data["access_token"],
-            institution_name=token_data["institution_name"],
-        )
-        result["institution"] = token_data["institution_name"]
-        results.append(result)
-
-        if _has_investments_product(token_data["access_token"]):
-            inv_result = fetch_investments(
+        name = token_data["institution_name"]
+        # One institution failing (expired login, outage) must not stop the
+        # others from syncing: record the error and move on.
+        try:
+            result = sync_transactions(
                 access_token=token_data["access_token"],
-                institution_name=token_data["institution_name"],
+                institution_name=name,
             )
-            inv_result["institution"] = token_data["institution_name"]
-            results.append(inv_result)
+            result["institution"] = name
+            results.append(result)
+
+            if _has_investments_product(token_data["access_token"]):
+                inv_result = fetch_investments(
+                    access_token=token_data["access_token"],
+                    institution_name=name,
+                )
+                inv_result["institution"] = name
+                results.append(inv_result)
+        except Exception as e:  # noqa: BLE001 — reported per institution
+            results.append({"institution": name, **plaid_error_info(e)})
 
     return results
+
+
+# Plaid error codes fixed by re-authenticating through Link update mode.
+RELINK_ERROR_CODES = {
+    "ITEM_LOGIN_REQUIRED",
+    "PENDING_EXPIRATION",
+    "PENDING_DISCONNECT",
+    "INVALID_UPDATED_USERNAME",
+    "ACCESS_NOT_GRANTED",
+    "NO_ACCOUNTS",
+}
+
+
+def plaid_error_info(e: Exception) -> dict:
+    """Summarize an exception (usually a Plaid ApiException) for display.
+
+    Returns {"error_code", "error": message, "needs_relink": bool}.
+    """
+    code, message = None, str(e)
+    body = getattr(e, "body", None)
+    if body:
+        try:
+            data = json.loads(body)
+            code = data.get("error_code")
+            message = data.get("display_message") or data.get("error_message") or message
+        except (ValueError, TypeError):
+            pass
+    return {
+        "error_code": code or type(e).__name__,
+        "error": message,
+        "needs_relink": code in RELINK_ERROR_CODES,
+    }
 
 
 def _has_investments_product(access_token: str) -> bool:
