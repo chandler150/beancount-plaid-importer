@@ -24,6 +24,9 @@ documents/
 # Raw CSV exports from banks
 *.csv
 
+# Transcribed statements and their notes (personal financial data)
+imports/statements/
+
 # Python
 __pycache__/
 *.pyc

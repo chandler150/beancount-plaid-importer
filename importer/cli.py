@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 import click
 
@@ -154,6 +155,35 @@ def sync():
     click.echo("\nRun `bean-import reconcile` to review and import.")
     if failed:
         sys.exit(1)
+
+
+@cli.command("import-statement")
+@click.argument("csv_file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--institution", required=True,
+              help="Folder name under imports/raw/ to write into, e.g. 'Bilt FirstCard statements'.")
+@click.option("--account-id", required=True,
+              help="Account key; must be mapped to a ledger account in config/accounts.yaml.")
+def import_statement(csv_file, institution, account_id):
+    """Stage a transcribed statement CSV for `bean-import reconcile`.
+
+    Writes Plaid-shaped raw JSON so the rows show up in Reconcile as pending
+    transactions. Does not touch the ledger. See importer/statements.py for
+    the CSV format.
+    """
+    import yaml
+    from .statements import csv_to_raw
+
+    mapping = (yaml.safe_load(Path("config/accounts.yaml").read_text()) or {}).get("accounts") or {}
+    if account_id not in mapping:
+        click.echo(
+            f"'{account_id}' is not in config/accounts.yaml. Add a line like\n"
+            f"  {account_id}: Liabilities:Bank:Card\nunder `accounts:` first."
+        )
+        sys.exit(1)
+
+    out_path, n = csv_to_raw(csv_file, institution, account_id)
+    click.echo(f"Wrote {n} transactions for {mapping[account_id]} to {out_path}.")
+    click.echo("Restart `bean-import reconcile` (or the dashboard) to see them.")
 
 
 @cli.command()
