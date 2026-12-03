@@ -307,18 +307,31 @@ def reconcile(port: int):
     import re as _re
     _original_static_get = bi_webserver.StaticHandler.get
 
-    # Scan existing tags and links from the journal so autocomplete has data
-    _tag_set = set()
-    _link_set = set()
+    # Collect the tags and links actually used on transactions, most recently
+    # used first. Only transaction header lines count, with quoted strings and
+    # comments removed, so a "#1234" inside a bank description is not a tag.
+    _last_used = {"#": {}, "^": {}}
+    _header_re = _re.compile(r"^(\d{4}-\d\d-\d\d)\s+(?:[*!]|txn)\s")
+    _strip_re = _re.compile(r'"(?:[^"\\]|\\.)*"|;.*$')
+    _token_re = _re.compile(r"(?<![\w/])([#^])([A-Za-z][\w/.-]*)")
     for _p in (project_dir / "ledger").glob("*.beancount"):
         try:
             _text = _p.read_text()
-            _tag_set.update(_re.findall(r"(?<![\w/])#([A-Za-z][\w-]*)", _text))
-            _link_set.update(_re.findall(r"(?<![\w/])\^([A-Za-z][\w-]*)", _text))
         except OSError:
-            pass
-    _tags_json = json.dumps(sorted(_tag_set))
-    _links_json = json.dumps(sorted(_link_set))
+            continue
+        for _line in _text.splitlines():
+            _m = _header_re.match(_line)
+            if not _m:
+                continue
+            for _kind, _name in _token_re.findall(_strip_re.sub("", _line)):
+                _seen = _last_used[_kind]
+                _seen[_name] = max(_seen.get(_name, ""), _m.group(1))
+
+    def _by_recency(seen):
+        return sorted(seen, key=lambda n: (seen[n], n), reverse=True)
+
+    _tags_json = json.dumps(_by_recency(_last_used["#"]))
+    _links_json = json.dumps(_by_recency(_last_used["^"]))
 
     INJECT_SCRIPT = ("""
 <script>
@@ -345,6 +358,33 @@ window.__BEAN_LINKS = """ + _links_json + """;
   }, true);
 
   // ----- Tag autocomplete -----
+  // Suggestions are ordered most recently used first: tags picked in this
+  // browser (kept in localStorage), then the ledger's order (newest first).
+  var MRU_KEY = 'beanTagLinkMRU';
+  var mru = { '#': [], '^': [] };
+  try { var saved = JSON.parse(localStorage.getItem(MRU_KEY) || 'null'); if (saved) mru = saved; } catch (e) {}
+  function sourceFor(ch) { return ch === '#' ? window.__BEAN_TAGS : window.__BEAN_LINKS; }
+  function recordUse(ch, name) {
+    var list = mru[ch] || (mru[ch] = []);
+    var i = list.indexOf(name); if (i !== -1) list.splice(i, 1);
+    list.unshift(name); list.length = Math.min(list.length, 50);
+    var src = sourceFor(ch);
+    if (src.indexOf(name) === -1) src.unshift(name);
+    try { localStorage.setItem(MRU_KEY, JSON.stringify(mru)); } catch (e) {}
+  }
+  function ordered(ch) {
+    var seen = {}, out = [];
+    (mru[ch] || []).concat(sourceFor(ch)).forEach(function (t) {
+      if (!seen[t]) { seen[t] = true; out.push(t); }
+    });
+    return out;
+  }
+  function tokensIn(val) {
+    var out = [], re = /(^|\\s)([#^])([A-Za-z][\\w\\/.-]*)(?=\\s|$)/g, m;
+    while ((m = re.exec(val || '')) !== null) out.push(m[2] + m[3]);
+    return out;
+  }
+
   var pop = document.createElement('div');
   Object.assign(pop.style, {
     position: 'fixed', background: '#fff', border: '1px solid #888',
@@ -367,7 +407,7 @@ window.__BEAN_LINKS = """ + _links_json + """;
     var typed = m[2] || '';
     return {
       prefixChar: prefixChar,
-      source: prefixChar === '#' ? (window.__BEAN_TAGS || []) : (window.__BEAN_LINKS || []),
+      source: ordered(prefixChar),
       prefix: typed,
       start: cur - typed.length,
     };
@@ -406,9 +446,18 @@ window.__BEAN_LINKS = """ + _links_json + """;
     if (!ctx) { hits = []; render(); return; }
     var p = ctx.prefix.toLowerCase();
     hitPrefixChar = ctx.prefixChar;
-    hits = ctx.source.filter(function (t) {
-      return t.toLowerCase().startsWith(p) && t.toLowerCase() !== p;
-    }).slice(0, 8);
+    // Hide what the transaction already has; prefix matches first, then
+    // matches anywhere ("ice" finds trip-2021-iceland).
+    var present = {};
+    tokensIn(active.value).forEach(function (t) { present[t] = true; });
+    var cands = ctx.source.filter(function (t) {
+      return !present[ctx.prefixChar + t] && t.toLowerCase() !== p;
+    });
+    var starts = cands.filter(function (t) { return t.toLowerCase().startsWith(p); });
+    var inside = p ? cands.filter(function (t) {
+      return !t.toLowerCase().startsWith(p) && t.toLowerCase().indexOf(p) !== -1;
+    }) : [];
+    hits = starts.concat(inside).slice(0, 8);
     selectedIdx = 0;
     position(active);
     render();
@@ -427,40 +476,33 @@ window.__BEAN_LINKS = """ + _links_json + """;
     active.dispatchEvent(new Event('input', { bubbles: true }));
     var p = ctx.start + chosen.length;
     active.setSelectionRange(p, p);
+    recordUse(ctx.prefixChar, chosen);
     hits = []; render();
   }
 
+  // Tokens present when editing started; anything new at the end of the
+  // edit (picked or typed in full) counts as a use for the recency order.
+  var tokensAtFocus = [];
   document.addEventListener('focusin', function (e) {
     var t = e.target;
     if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) {
-      active = t; update();
+      active = t; tokensAtFocus = tokensIn(t.value); update();
     }
   });
-  document.addEventListener('focusout', function () {
+  document.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (t === active) {
+      tokensIn(t.value).forEach(function (tok) {
+        if (tokensAtFocus.indexOf(tok) === -1) recordUse(tok[0], tok.substring(1));
+      });
+    }
     setTimeout(function () { if (document.activeElement !== active) {
       active = null; hits = []; render();
     } }, 100);
   });
-  function learnFromInput(ta) {
-    // Add any complete #tag or ^link tokens we see to the local lists,
-    // so newly-typed values become available for autocomplete in the same session.
-    var val = ta.value || '';
-    var re = /([#^])([A-Za-z][\\w-]+)/g;
-    var m;
-    while ((m = re.exec(val)) !== null) {
-      var list = m[1] === '#' ? window.__BEAN_TAGS : window.__BEAN_LINKS;
-      if (list && list.indexOf(m[2]) === -1) {
-        list.push(m[2]);
-        list.sort();
-      }
-    }
-  }
 
   document.addEventListener('input', function (e) {
-    if (e.target === active) {
-      learnFromInput(e.target);
-      update();
-    }
+    if (e.target === active) update();
   });
   document.addEventListener('keydown', function (e) {
     if (!active || !hits.length) return;
@@ -468,10 +510,15 @@ window.__BEAN_LINKS = """ + _links_json + """;
       selectedIdx = (selectedIdx + 1) % hits.length; e.preventDefault(); render();
     } else if (e.key === 'ArrowUp') {
       selectedIdx = (selectedIdx - 1 + hits.length) % hits.length; e.preventDefault(); render();
-    } else if (e.key === 'Tab' || (e.key === 'Enter' && hits.length)) {
+    } else if (e.key === 'Tab') {
+      // Tab: insert the suggestion and keep editing (to add another tag).
       e.preventDefault(); e.stopPropagation(); commit();
+    } else if (e.key === 'Enter') {
+      // Enter: insert the suggestion, then let the editor's own Enter
+      // handler run so the edit is saved and closed in one keypress.
+      commit();
     } else if (e.key === 'Escape') {
-      hits = []; render();
+      e.stopPropagation(); hits = []; render();
     }
   }, true);
 })();
