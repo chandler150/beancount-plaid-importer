@@ -27,6 +27,9 @@ documents/
 # Transcribed statements and their notes (personal financial data)
 imports/statements/
 
+# Local terms for scripts/check_pii.py (your name, address, account last-4s)
+.pii-denylist
+
 # Python
 __pycache__/
 *.pyc
