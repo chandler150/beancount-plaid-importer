@@ -115,10 +115,10 @@ Press `Ctrl+C` in the terminal to shut all three services down cleanly.
 
 ```yaml
 accounts:
-  NdzrEDBk1B...:  Assets:FACU:Ownership         # Ownership Account ...0000
-  z18vwJQBZQ...:  Assets:FACU:Checking          # High Yield eChecking ...0700
-  YKz9m0aqba...:  Liabilities:FACU:Visa         # Traditional Secure Visa ...5000
-  BmPYzAKXaY...:  Assets:Schwab:Brokerage       # Schwab Individual ...0427
+  <plaid-account-id>:  Assets:Bank:Savings          # savings account
+  <plaid-account-id>:  Assets:Bank:Checking         # checking account
+  <plaid-account-id>:  Liabilities:Bank:Visa        # credit card
+  <plaid-account-id>:  Assets:Broker:Brokerage      # brokerage account
 ```
 
 For investment accounts, the mapping points to the **base** account; per-ticker subaccounts (`Assets:Schwab:Brokerage:VTI`, `:Cash`, etc.) are auto-opened by the importer when needed.
@@ -180,3 +180,24 @@ Your personal data is kept out of git:
 - `ledger/*.beancount`, `config/accounts.yaml`, `documents/`, `imports/raw/`, `importer_state/`, `*.csv`, and `.env` are all gitignored.
 - The tracked versions in this repo are templates — they don't contain real transactions or account IDs.
 - If you fork this repo and want to keep your ledger private while still pulling upstream changes, run `git update-index --skip-worktree ledger/*.beancount config/accounts.yaml` so git ignores your local edits.
+
+### PII checks
+
+`scripts/check_pii.py` blocks personal financial data from reaching git. It flags:
+
+- changes to personal-data paths, even when force-added;
+- Plaid tokens and IDs, card numbers, masked account numbers ("ending in NNNN");
+- SSNs, phone numbers and email addresses;
+- dollar amounts in Markdown files and commit messages.
+
+Turn on the local hooks once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+This runs the check before every commit (`pre-commit`) and on every commit message (`commit-msg`). A GitHub Action runs the same check on every pull request and push to `main`, and masks what it finds so the logs stay clean.
+
+For terms only you know (your name, address, account last-4s), add one case-insensitive regex per line to `.pii-denylist` at the repo root. That file is gitignored, the checker refuses to commit it, and CI doesn't see it.
+
+If a flagged line isn't personal data, add `pii-allow` to it. `git commit --no-verify` skips the local hooks, but CI still checks the PR. To audit everything already committed, run `python3 scripts/check_pii.py --all`.

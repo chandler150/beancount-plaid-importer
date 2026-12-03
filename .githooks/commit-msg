@@ -1,0 +1,3 @@
+#!/bin/sh
+# Block personal data in commit messages. See scripts/check_pii.py.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_pii.py" --message "$1"
