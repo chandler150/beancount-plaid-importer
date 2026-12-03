@@ -259,22 +259,39 @@ def reconcile(port: int):
     # Patch beancount-import's static handler to inject custom keybindings:
     #   'l' → triggers Link (forwards to existing '^' shortcut)
     #   't' → triggers Tag  (forwards to existing '#' shortcut, overriding Retrain)
-    # Listens in capture phase so it fires before beancount-import's own handler.
+    # Also injects a tag autocomplete for textarea editors after a '#'.
     import beancount_import.webserver as bi_webserver
     import pkg_resources
+    import re as _re
     _original_static_get = bi_webserver.StaticHandler.get
 
-    KEYBIND_SCRIPT = b"""
+    # Scan existing tags and links from the journal so autocomplete has data
+    _tag_set = set()
+    _link_set = set()
+    for _p in (project_dir / "ledger").glob("*.beancount"):
+        try:
+            _text = _p.read_text()
+            _tag_set.update(_re.findall(r"(?<![\w/])#([A-Za-z][\w-]*)", _text))
+            _link_set.update(_re.findall(r"(?<![\w/])\^([A-Za-z][\w-]*)", _text))
+        except OSError:
+            pass
+    _tags_json = json.dumps(sorted(_tag_set))
+    _links_json = json.dumps(sorted(_link_set))
+
+    INJECT_SCRIPT = ("""
 <script>
+window.__BEAN_TAGS = """ + _tags_json + """;
+window.__BEAN_LINKS = """ + _links_json + """;
 (function () {
-  function isTyping(el) {
+  function isTextInput(el) {
     if (!el) return false;
     var tag = (el.tagName || '').toUpperCase();
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || el.isContentEditable;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable;
   }
+  // ----- Key remap: 'l' -> '^' (Link), 't' -> '#' (Tag) -----
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isTyping(e.target)) return;
+    if (isTextInput(e.target) || (e.target && e.target.tagName === 'BUTTON')) return;
     var remap = null;
     if (e.key === 'l') remap = '^';
     else if (e.key === 't') remap = '#';
@@ -284,15 +301,146 @@ def reconcile(port: int):
     var ev = new KeyboardEvent('keydown', { key: remap, bubbles: true, cancelable: true });
     window.dispatchEvent(ev);
   }, true);
+
+  // ----- Tag autocomplete -----
+  var pop = document.createElement('div');
+  Object.assign(pop.style, {
+    position: 'fixed', background: '#fff', border: '1px solid #888',
+    boxShadow: '0 2px 6px rgba(0,0,0,0.15)', font: '13px ui-monospace,monospace',
+    zIndex: 99999, display: 'none', maxHeight: '180px', overflowY: 'auto',
+    minWidth: '120px',
+  });
+  document.body.appendChild(pop);
+  var active = null;     // textarea being edited
+  var hits = [];
+  var selectedIdx = 0;
+
+  function tagContext(ta) {
+    var val = ta.value || '';
+    var cur = ta.selectionStart || 0;
+    var before = val.substring(0, cur);
+    var m = before.match(/([#^])([A-Za-z][\\w-]*)?$/);
+    if (!m) return null;
+    var prefixChar = m[1];
+    var typed = m[2] || '';
+    return {
+      prefixChar: prefixChar,
+      source: prefixChar === '#' ? (window.__BEAN_TAGS || []) : (window.__BEAN_LINKS || []),
+      prefix: typed,
+      start: cur - typed.length,
+    };
+  }
+
+  var hitPrefixChar = '#';
+  function render() {
+    if (!hits.length) { pop.style.display = 'none'; return; }
+    pop.innerHTML = '';
+    hits.forEach(function (t, i) {
+      var item = document.createElement('div');
+      item.textContent = hitPrefixChar + t;
+      Object.assign(item.style, {
+        padding: '4px 10px', cursor: 'pointer',
+        background: i === selectedIdx ? '#0a85ea' : 'transparent',
+        color: i === selectedIdx ? '#fff' : '#000',
+      });
+      item.onmousedown = function (e) {
+        e.preventDefault();
+        selectedIdx = i; commit();
+      };
+      pop.appendChild(item);
+    });
+    pop.style.display = 'block';
+  }
+
+  function position(ta) {
+    var r = ta.getBoundingClientRect();
+    pop.style.left = r.left + 'px';
+    pop.style.top = (r.bottom + 2) + 'px';
+  }
+
+  function update() {
+    if (!active) return;
+    var ctx = tagContext(active);
+    if (!ctx) { hits = []; render(); return; }
+    var p = ctx.prefix.toLowerCase();
+    hitPrefixChar = ctx.prefixChar;
+    hits = ctx.source.filter(function (t) {
+      return t.toLowerCase().startsWith(p) && t.toLowerCase() !== p;
+    }).slice(0, 8);
+    selectedIdx = 0;
+    position(active);
+    render();
+  }
+
+  function commit() {
+    if (!active || !hits.length) return;
+    var ctx = tagContext(active);
+    if (!ctx) return;
+    var chosen = hits[selectedIdx];
+    var val = active.value;
+    var newVal = val.substring(0, ctx.start) + chosen + val.substring(active.selectionStart);
+    var nativeSetter = Object.getOwnPropertyDescriptor(
+      active.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype, 'value').set;
+    nativeSetter.call(active, newVal);
+    active.dispatchEvent(new Event('input', { bubbles: true }));
+    var p = ctx.start + chosen.length;
+    active.setSelectionRange(p, p);
+    hits = []; render();
+  }
+
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) {
+      active = t; update();
+    }
+  });
+  document.addEventListener('focusout', function () {
+    setTimeout(function () { if (document.activeElement !== active) {
+      active = null; hits = []; render();
+    } }, 100);
+  });
+  function learnFromInput(ta) {
+    // Add any complete #tag or ^link tokens we see to the local lists,
+    // so newly-typed values become available for autocomplete in the same session.
+    var val = ta.value || '';
+    var re = /([#^])([A-Za-z][\\w-]+)/g;
+    var m;
+    while ((m = re.exec(val)) !== null) {
+      var list = m[1] === '#' ? window.__BEAN_TAGS : window.__BEAN_LINKS;
+      if (list && list.indexOf(m[2]) === -1) {
+        list.push(m[2]);
+        list.sort();
+      }
+    }
+  }
+
+  document.addEventListener('input', function (e) {
+    if (e.target === active) {
+      learnFromInput(e.target);
+      update();
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!active || !hits.length) return;
+    if (e.key === 'ArrowDown') {
+      selectedIdx = (selectedIdx + 1) % hits.length; e.preventDefault(); render();
+    } else if (e.key === 'ArrowUp') {
+      selectedIdx = (selectedIdx - 1 + hits.length) % hits.length; e.preventDefault(); render();
+    } else if (e.key === 'Tab' || (e.key === 'Enter' && hits.length)) {
+      e.preventDefault(); e.stopPropagation(); commit();
+    } else if (e.key === 'Escape') {
+      hits = []; render();
+    }
+  }, true);
 })();
 </script>
-"""
+""").encode()
 
     def _patched_static_get(self, name):
         if name == '' or name == 'index.html':
             self.set_header('Content-Type', 'text/html')
             contents = pkg_resources.resource_string('beancount_import', 'frontend_dist/index.html')
-            contents = contents.replace(b'</body>', KEYBIND_SCRIPT + b'</body>')
+            contents = contents.replace(b'</body>', INJECT_SCRIPT + b'</body>')
             self.write(contents)
             return
         return _original_static_get(self, name)

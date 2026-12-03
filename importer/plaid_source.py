@@ -322,6 +322,19 @@ table {{ border-collapse: collapse; }}
                             ),
                         )
                     )
+        # Within a single date, position-reducing activity (sells AND option
+        # expirations) must come after buys so the cost lot exists before it's
+        # reduced — otherwise a `{}` reduction has no lot to match (booking
+        # errors). Expirations are type "transfer", not "sell", so check the
+        # name too. Stable sort preserves file order for everything else.
+        def _reduces_position(x: "PlaidTransaction") -> int:
+            if x.plaid_category_primary == "SELL":
+                return 1
+            if "OPTIONEXPIRATION" in (x.name or "").upper():
+                return 1
+            return 0
+
+        txns.sort(key=lambda x: (x.date, _reduces_position(x)))
         return txns
 
     def _make_import_result(self, txn: PlaidTransaction) -> Optional[ImportResult]:
@@ -437,6 +450,19 @@ table {{ border-collapse: collapse; }}
         cleared_meta["plaid_subtype"] = (raw.get("subtype") or "").lower()
 
         amount_d = D(str(amount)) if amount is not None else D("0")
+        # Plaid reports commissions/fees separately. `amount` already includes
+        # them (buy: cash = security cost + fees; sell: proceeds = gross - fees),
+        # so we break the fee out to its own leg and keep cost basis fee-free.
+        fee_d = D(str(raw["fees"])) if raw.get("fees") else D("0")
+        # Fee account follows the institution (2nd segment of the mapped base
+        # account), e.g. Assets:Schwab:RothIRA -> Expenses:Financial:Schwab:Fees.
+        _institution = base.split(":")[1] if base.count(":") >= 1 else "Investments"
+        fee_account = f"Expenses:Financial:{_institution}:Fees"
+
+        def _fee_posting():
+            return self._make_posting(
+                fee_account, Amount(fee_d, currency), meta=cleared_meta
+            )
 
         # Detect option contracts: ticker like AAPL240614C00220000 (root + YYMMDD + C/P + strike)
         is_option = bool(ticker and re.match(r"^[A-Z]+\d{6}[CP]\d+$", ticker))
@@ -450,13 +476,14 @@ table {{ border-collapse: collapse; }}
             ticker_account = f"{base}:{ticker}"
             qty_d = D(str(qty))
             if is_option:
-                # Use total-cost lot syntax {{ total USD, date }} so the contract
+                # Use total-cost lot syntax {# total USD, date} so the contract
                 # multiplier (100 shares per contract) is captured implicitly.
+                # Cost basis excludes fees (booked to their own leg below).
                 postings = [
                     self._make_posting(
                         ticker_account,
                         Amount(qty_d, ticker),
-                        cost=CostSpec(MISSING, amount_d, currency, txn.date, None, False),
+                        cost=CostSpec(MISSING, amount_d - fee_d, currency, txn.date, None, False),
                         meta=cleared_meta,
                     ),
                     self._make_posting(
@@ -466,7 +493,9 @@ table {{ border-collapse: collapse; }}
                     ),
                 ]
             else:
-                price_d = D(str(price)) if price else (amount_d / qty_d if qty_d else D("0"))
+                # Per-share basis excludes fees; derive from net cost when price absent.
+                net_d = amount_d - fee_d
+                price_d = D(str(price)) if price else (net_d / qty_d if qty_d else D("0"))
                 postings = [
                     self._make_posting(
                         ticker_account,
@@ -480,6 +509,8 @@ table {{ border-collapse: collapse; }}
                         meta=cleared_meta,
                     ),
                 ]
+            if fee_d:
+                postings.append(_fee_posting())
         elif txn_type == "sell" and ticker and qty:
             ticker_account = f"{base}:{ticker}"
             qty_d = D(str(qty))
@@ -506,6 +537,9 @@ table {{ border-collapse: collapse; }}
                 # Auto-balance into capital gains (rename to short/long-term as needed)
                 self._make_posting(cap_gains, None, meta=None),
             ]
+            if fee_d:
+                # Insert the fee before the free cap-gains leg so it stays last.
+                postings.insert(-1, _fee_posting())
         elif (
             txn_type == "transfer" and is_option and qty
             and abs(amount_d) < D("0.01")
@@ -565,12 +599,17 @@ table {{ border-collapse: collapse; }}
         )
 
     def _make_posting(self, account, amount, cost=None, price=None, meta=None):
-        """Create a beancount Posting."""
+        """Create a beancount Posting.
+
+        An elided amount must be the MISSING sentinel, not None: beancount-import's
+        matcher guards with `units is not MISSING` and does `-units`, so a None
+        here crashes reconcile (TypeError on -None) when matching this posting.
+        """
         from beancount.core.data import Posting
 
         return Posting(
             account=account,
-            units=amount,
+            units=MISSING if amount is None else amount,
             cost=cost,
             price=price,
             flag=None,
