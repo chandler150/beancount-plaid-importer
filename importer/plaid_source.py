@@ -18,6 +18,8 @@ from beancount.core.data import Cost, Transaction, new_metadata
 from beancount.core.number import D, MISSING
 from beancount_import.source import AssociatedData, ImportResult, SourceResults, Source
 
+from .classifier import example_features
+
 
 PlaidTransaction = collections.namedtuple(
     "PlaidTransaction",
@@ -160,7 +162,7 @@ table {{ border-collapse: collapse; }}
         Useful patterns: plaid_name=... -> Expenses:..., or for investments,
         plaid_subtype=interest -> Income:Interest:Schwab.
         """
-        result = dict()
+        plaid_meta = dict()
         # Find the cleared (Plaid-anchored) posting on the same transaction.
         # That's where the Plaid metadata lives in the new format.
         cleared_posting = None
@@ -176,17 +178,20 @@ table {{ border-collapse: collapse; }}
         for source_meta in (cleared_posting_meta, transaction.meta or {}):
             for key in ("plaid_name", "plaid_merchant", "plaid_category",
                         "plaid_type", "plaid_subtype", "ticker"):
-                if key in source_meta and key not in result:
-                    result[key] = source_meta[key]
+                if key in source_meta and key not in plaid_meta:
+                    plaid_meta[key] = source_meta[key]
+
+        # Normalized description, payee and amount (see importer/classifier.py).
+        # Older statement imports have no plaid_name; their narration is used.
+        result = example_features(transaction, cleared_posting or posting, plaid_meta)
+        if not result:
+            return result
 
         # Include the cleared posting's account as a feature so the classifier
         # can learn account-specific routing (e.g. dividends in Brokerage cash
         # → Income:Schwab:Brokerage; dividends in RothIRA cash → :RothIRA).
         if cleared_posting is not None:
             result["cleared_account"] = cleared_posting.account
-
-        if transaction.meta and "filename" in transaction.meta:
-            result["filename"] = transaction.meta["filename"]
         return result
 
     def is_posting_cleared(self, posting) -> bool:

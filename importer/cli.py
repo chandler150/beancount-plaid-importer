@@ -298,6 +298,11 @@ def reconcile(port: int):
 
     bi_reconcile.stage_missing_accounts = _stage_missing_accounts_early
 
+    # Better account guesses: linear SVM instead of a decision tree, retrained
+    # in the background after each accepted transaction.
+    from .classifier import install as _install_classifier
+    _install_classifier(bi_reconcile)
+
     # Patch beancount-import's static handler to inject custom keybindings:
     #   'l' → triggers Link (forwards to existing '^' shortcut)
     #   't' → triggers Tag  (forwards to existing '#' shortcut, overriding Retrain)
@@ -529,12 +534,17 @@ window.__BEAN_LINKS = """ + _links_json + """;
         if name == '' or name == 'index.html':
             self.set_header('Content-Type', 'text/html')
             contents = pkg_resources.resource_string('beancount_import', 'frontend_dist/index.html')
-            contents = contents.replace(b'</body>', INJECT_SCRIPT + b'</body>')
+            badges = _BADGE_SCRIPT.replace('__BEAN_SECRET__', self.application.secret_key).encode()
+            contents = contents.replace(b'</body>', INJECT_SCRIPT + badges + b'</body>')
             self.write(contents)
             return
         return _original_static_get(self, name)
 
     bi_webserver.StaticHandler.get = _patched_static_get
+
+    # Confidence badges next to guessed accounts (see importer/classifier.py).
+    from .classifier import BADGE_SCRIPT as _BADGE_SCRIPT, install_web as _install_web
+    _install_web(bi_webserver)
 
     from beancount_import.webserver import main as webserver_main
 
